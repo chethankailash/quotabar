@@ -98,8 +98,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 }
 
-let app = NSApplication.shared
-app.setActivationPolicy(.accessory)  // menu bar only, no Dock icon
-let delegate = AppDelegate()
-app.delegate = delegate
-app.run()
+@main
+enum QuotaBarMenuApp {
+    @MainActor
+    static func main() {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)  // menu bar only, no Dock icon
+        let delegate = AppDelegate()  // app.delegate is weak; this frame outlives run()
+        app.delegate = delegate
+        app.run()
+    }
+}
