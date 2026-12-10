@@ -16,7 +16,7 @@ final class Model: ObservableObject {
     @Published private(set) var error: String?
     @Published private(set) var fetching = false
     @Published private(set) var lastSuccess: Int64?
-    /// Ticks every second while the popover is open, so countdowns move.
+    /// Ticks every second while the popover or desktop widget is visible.
     @Published private(set) var now: Int64 = Model.clock()
     @Published private(set) var loginItemError: String?
 
@@ -29,6 +29,7 @@ final class Model: ObservableObject {
     private var pollTimer: Timer?
     private var labelTimer: Timer?
     private var tickTimer: Timer?
+    private var tickReasons = Set<String>()
     private var watcher: DispatchSourceFileSystemObject?
     private var claudeDebounce: Task<Void, Never>?
 
@@ -58,14 +59,27 @@ final class Model: ObservableObject {
 
     func popoverOpened() {
         touch()
-        tickTimer?.invalidate()
-        tickTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.now = Model.clock() }
-        }
+        startTicking("popover")
         if Self.clock() - lastFullFetch >= Self.popoverMinGap { fetch() }
     }
 
     func popoverClosed() {
+        stopTicking("popover")
+    }
+
+    /// Countdowns tick every second while anything that shows them is visible.
+    func startTicking(_ reason: String) {
+        tickReasons.insert(reason)
+        now = Self.clock()
+        guard tickTimer == nil else { return }
+        tickTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.now = Model.clock() }
+        }
+    }
+
+    func stopTicking(_ reason: String) {
+        tickReasons.remove(reason)
+        guard tickReasons.isEmpty else { return }
         tickTimer?.invalidate()
         tickTimer = nil
     }

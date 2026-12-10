@@ -7,6 +7,8 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let model = Model()
+    private let widgetSettings = WidgetSettings()
+    private var widget: DesktopWidgetController?
     private var statusItem: NSStatusItem!
     private let popover = NSPopover()
 
@@ -21,11 +23,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.animates = true
         popover.delegate = self
         popover.contentViewController = NSHostingController(
-            rootView: PopoverView(model: model, quit: { NSApp.terminate(nil) }))
+            rootView: PopoverView(
+                model: model, widgetSettings: widgetSettings, quit: { NSApp.terminate(nil) }))
 
         model.onChange = { [weak self] in self?.renderLabel() }
         renderLabel()
         model.start()
+        widget = DesktopWidgetController(model: model, settings: widgetSettings)
     }
 
     @objc private func togglePopover(_ sender: NSStatusBarButton) {

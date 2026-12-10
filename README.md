@@ -118,7 +118,16 @@ The state directory is the same as on Linux (`~/.local/state/quotabar`). Apps st
 Finder get a minimal `PATH`, so the app adds `~/.local/bin`, `~/.cargo/bin`, `/opt/homebrew/bin`
 and `/usr/local/bin` when it runs the CLI, which lets the CLI find `codex` and `node`.
 
-The app is ad-hoc signed for local use, not notarized. There is no desktop widget on macOS yet
-(a WidgetKit widget would be the follow-up). Develop with
+### Desktop widget (macOS)
+
+Turn it on with "Show on desktop" in the popover. It has the same two layouts as on GNOME:
+**compact** (a ring per provider with its logo, the tightest window's percentage and countdown)
+and **detailed** (a ring per window with reset times). Drag it with the left mouse button (the
+position is saved and kept on screen); right-click for layout, refresh, reset position and hide.
+
+It is a window drawn by the menu bar app on every Space, above the desktop icons and below all
+application windows. It is not a WidgetKit widget, so it does not appear in "Edit Widgets".
+
+The app is ad-hoc signed for local use, not notarized. Develop with
 `swift test --package-path macos/QuotaBarMenu`; to run the bare binary with logos, set
 `QUOTABAR_ICON_DIR=macos/QuotaBarMenu/Resources`.

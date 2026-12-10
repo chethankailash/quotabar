@@ -198,3 +198,37 @@ public func formatClock(
     day.setLocalizedDateFormatFromTemplate("EEEdMMM")
     return "\(day.string(from: date)), \(time.string(from: date))"
 }
+
+// MARK: Desktop widget (port of desktopWidget.js helpers)
+
+/// Ring colors: warning/critical override the provider's own gradient.
+public func ringGradient(_ w: DerivedWindow, _ info: ProviderInfo) -> (String, String) {
+    Level(remaining: w.remaining).gradient ?? info.gradient
+}
+
+/// Rings are drawn faded when the value is not current.
+public func isDimmed(_ p: DerivedProvider, _ w: DerivedWindow) -> Bool {
+    w.pending || ["unauthorized", "error"].contains(p.state)
+}
+
+/// Compact layout line under the big number.
+public func compactResetText(_ w: DerivedWindow, now: Int64) -> String {
+    guard let r = w.resetsAt else { return "Reset time unavailable" }
+    if r <= now { return "Reset pending" }
+    return "Resets in \(formatDuration(r - now))"
+}
+
+/// Detailed layout: countdown and clock time under each ring.
+public func detailedResetText(_ w: DerivedWindow, now: Int64) -> (when: String, at: String) {
+    guard let r = w.resetsAt else { return ("reset unknown", "") }
+    if r <= now { return ("reset pending", "") }
+    return ("in \(formatDuration(r - now))", formatClock(r, now: now))
+}
+
+/// Compact layout: the windows other than the tightest, e.g. "7d 86%".
+public func otherWindowsSummary(_ p: DerivedProvider) -> String? {
+    guard let tight = p.tightest else { return nil }
+    let others = p.windows.filter { $0.id != tight.id }
+        .map { "\($0.shortLabel) \(formatPercent($0.remaining))" }
+    return others.isEmpty ? nil : others.joined(separator: "  ·  ")
+}

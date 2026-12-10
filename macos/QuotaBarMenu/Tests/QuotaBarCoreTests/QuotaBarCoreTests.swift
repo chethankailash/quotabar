@@ -160,6 +160,47 @@ final class DeriveTests: XCTestCase {
     }
 }
 
+final class WidgetHelperTests: XCTestCase {
+    let claude = ProviderInfo.all["claude"]!
+
+    func window(_ remaining: Double, resetsAt: Int64?, pending: Bool = false, id: String = "five_hour") -> DerivedWindow {
+        DerivedWindow(
+            id: id, label: "5-hour", shortLabel: id == "five_hour" ? "5h" : "7d",
+            remaining: remaining, resetsAt: resetsAt, resetsIn: nil, pending: pending)
+    }
+
+    func testRingGradientFollowsLevel() {
+        XCTAssertEqual(ringGradient(window(50, resetsAt: nil), claude).0, "#F0A285")
+        XCTAssertEqual(ringGradient(window(15, resetsAt: nil), claude).1, "#F5A524")
+        XCTAssertEqual(ringGradient(window(5, resetsAt: nil), claude).1, "#E5484D")
+    }
+
+    func testDimmed() {
+        let fresh = deriveProvider(ProviderReport(provider: "claude", state: "fresh"), now: 0)
+        let error = deriveProvider(ProviderReport(provider: "claude", state: "error"), now: 0)
+        XCTAssertFalse(isDimmed(fresh, window(50, resetsAt: nil)))
+        XCTAssertTrue(isDimmed(fresh, window(50, resetsAt: nil, pending: true)))
+        XCTAssertTrue(isDimmed(error, window(50, resetsAt: nil)))
+    }
+
+    func testResetTexts() {
+        XCTAssertEqual(compactResetText(window(50, resetsAt: nil), now: 100), "Reset time unavailable")
+        XCTAssertEqual(compactResetText(window(50, resetsAt: 100), now: 100), "Reset pending")
+        XCTAssertEqual(compactResetText(window(50, resetsAt: 100 + 5040), now: 100), "Resets in 1h 24m")
+        XCTAssertEqual(detailedResetText(window(50, resetsAt: nil), now: 0).when, "reset unknown")
+        XCTAssertEqual(detailedResetText(window(50, resetsAt: 50), now: 60).when, "reset pending")
+        let d = detailedResetText(window(50, resetsAt: 1_796_914_200 + 120), now: 1_796_914_200)
+        XCTAssertEqual(d.when, "in 2m")
+        XCTAssertFalse(d.at.isEmpty)
+    }
+
+    func testOtherWindowsSummary() throws {
+        let r = try StatusReport.decode(Data(reportJSON.utf8))
+        XCTAssertEqual(otherWindowsSummary(deriveProvider(r.providers[0], now: 1_796_931_760)), "7d 86%")
+        XCTAssertNil(otherWindowsSummary(deriveProvider(r.providers[1], now: 1_796_931_760)))
+    }
+}
+
 final class CLITests: XCTestCase {
     func testAugmentedPathPrependsInstallDirsOnce() {
         let p = QuotaBarCLI.augmentedPath(current: "/usr/bin:/bin:/opt/homebrew/bin", home: "/Users/a")

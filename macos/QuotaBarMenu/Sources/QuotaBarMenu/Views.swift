@@ -30,6 +30,7 @@ extension Color {
 
 struct PopoverView: View {
     @ObservedObject var model: Model
+    @ObservedObject var widgetSettings: WidgetSettings
     let quit: () -> Void
 
     var body: some View {
@@ -46,6 +47,12 @@ struct PopoverView: View {
                 ProviderCard(provider: p, now: model.now)
             }
             Divider()
+            Toggle("Show on desktop", isOn: $widgetSettings.enabled)
+                .toggleStyle(.switch)
+            if widgetSettings.enabled {
+                Toggle("Detailed desktop layout", isOn: $widgetSettings.detailed)
+                    .toggleStyle(.switch)
+            }
             Toggle("Open at login", isOn: Binding(
                 get: { model.opensAtLogin }, set: { model.setOpensAtLogin($0) }))
                 .toggleStyle(.switch)
