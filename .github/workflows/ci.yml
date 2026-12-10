@@ -18,8 +18,12 @@ env:
 
 jobs:
   rust:
-    name: Rust (fmt, clippy, test, build)
-    runs-on: ubuntu-latest
+    name: Rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
@@ -27,6 +31,7 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - name: Format
+        if: runner.os == 'Linux'
         run: cargo fmt --check
       - name: Clippy
         run: cargo clippy --all-targets --locked -- -D warnings
@@ -38,6 +43,36 @@ jobs:
         run: |
           ./target/release/quotabar --help
           ./target/release/quotabar status --help
+
+  macos-app:
+    name: macOS menu bar app
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Swift version
+        run: swift --version
+      - name: Test
+        run: swift test --package-path macos/QuotaBarMenu
+      - name: Build and bundle the app
+        run: scripts/install-macos.sh --no-open
+      - name: Check the bundle
+        run: |
+          app="$HOME/Applications/QuotaBar.app"
+          plutil -lint "$app/Contents/Info.plist"
+          codesign --verify --verbose "$app"
+          ls "$app/Contents/Resources"
+      - name: Launch smoke test
+        run: |
+          open "$HOME/Applications/QuotaBar.app"
+          sleep 8
+          pgrep -x QuotaBarMenu
+          pkill -x QuotaBarMenu
+      - name: Uninstall
+        run: |
+          scripts/install-macos.sh --uninstall
+          test ! -e "$HOME/Applications/QuotaBar.app"
 
   extension:
     name: GNOME extension and scripts

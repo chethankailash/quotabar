@@ -7,6 +7,7 @@ window resets. It is the "engineering discovery milestone" from `QuotaBar_SRS.pd
 
     cargo build --release        # binary: target/release/quotabar
     cargo test
+    swift test --package-path macos/QuotaBarMenu   # macOS app logic (macOS only)
 
 ## Use
 
@@ -97,3 +98,27 @@ Without a state directory the preview uses a snapshot of your readings and never
 Logos are copied from the vendors' installed packages (Anthropic's Claude Code VS Code extension
 and OpenAI's ChatGPT/Codex VS Code extension) for local use. Check both brand guidelines before
 any public distribution (SRS page 11).
+
+## macOS menu bar app
+
+`macos/QuotaBarMenu` is a SwiftUI menu bar app for macOS 13 or later. The menu bar shows each
+provider's logo and the percentage left in its tightest window. Clicking it opens a popover with
+the same cards as the GNOME menu: bars, reset times, live countdowns, plan, status, a usage link,
+and an "Open at login" switch. Like the extension, it only runs `quotabar status --json`.
+Claude updates arrive through a watcher on the state directory; Codex is read every 120 s and
+when the popover opens.
+
+Requires Xcode Command Line Tools (`xcode-select --install`) and Rust.
+
+    scripts/install-macos.sh               # build CLI + app, link ~/.local/bin/quotabar, install ~/Applications/QuotaBar.app, open it
+    scripts/install-macos.sh --uninstall
+    quotabar setup claude --apply          # connect Claude Code, as on Linux
+
+The state directory is the same as on Linux (`~/.local/state/quotabar`). Apps started from
+Finder get a minimal `PATH`, so the app adds `~/.local/bin`, `~/.cargo/bin`, `/opt/homebrew/bin`
+and `/usr/local/bin` when it runs the CLI, which lets the CLI find `codex` and `node`.
+
+The app is ad-hoc signed for local use, not notarized. There is no desktop widget on macOS yet
+(a WidgetKit widget would be the follow-up). Develop with
+`swift test --package-path macos/QuotaBarMenu`; to run the bare binary with logos, set
+`QUOTABAR_ICON_DIR=macos/QuotaBarMenu/Resources`.
