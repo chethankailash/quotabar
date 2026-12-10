@@ -2,6 +2,13 @@
 name = "quotabar"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.85"
+description = "Shows how much Claude Code and Codex usage allowance is left and when each limit resets"
+license = "MIT"
+repository = "https://github.com/chethankailash/quotabar"
+readme = "README.md"
+keywords = ["claude", "codex", "rate-limit", "gnome", "macos"]
+categories = ["command-line-utilities"]
 
 [dependencies]
 chrono = "0.4.45"
