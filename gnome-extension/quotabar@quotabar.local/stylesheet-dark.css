@@ -1,0 +1,204 @@
+/* QuotaBar — dark shell theme. Keep in sync with stylesheet-light.css. */
+
+/* ---------- Panel ---------- */
+.qb-panel-box { spacing: 12px; }
+.qb-panel-item { spacing: 5px; }
+.qb-panel-logo { icon-size: 1.25em; padding-top: 1px; }
+.qb-panel-pct {
+  font-weight: 700;
+  font-feature-settings: "tnum";
+}
+.qb-panel-pct.qb-level-warn { color: #FFC46B; }
+.qb-panel-pct.qb-level-crit { color: #FF8A80; }
+
+/* ---------- Menu shell ---------- */
+.qb-menu-box { padding: 6px; }
+.qb-holder { padding: 0; }
+.qb-holder:hover, .qb-holder:focus { background-color: transparent; }
+.qb-root {
+  width: 27em;
+  spacing: 12px;
+  padding: 6px 4px 4px 4px;
+}
+
+.qb-header { spacing: 10px; padding: 0 6px 2px 8px; }
+.qb-title { font-size: 13pt; font-weight: 800; color: #FFFFFF; }
+.qb-subtitle { font-size: 9pt; color: rgba(255, 255, 255, 0.55); padding-top: 1px; }
+
+.qb-icon-button {
+  border-radius: 999px;
+  padding: 8px;
+  color: rgba(255, 255, 255, 0.85);
+  background-color: rgba(255, 255, 255, 0.07);
+}
+.qb-icon-button:hover { background-color: rgba(255, 255, 255, 0.14); }
+.qb-icon-button:focus { box-shadow: inset 0 0 0 2px rgba(120, 160, 255, 0.9); }
+
+.qb-cards { spacing: 10px; }
+
+/* ---------- Cards ---------- */
+.qb-card {
+  border-radius: 18px;
+  padding: 14px 16px 10px 16px;
+  spacing: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: rgba(255, 255, 255, 0.04);
+}
+.qb-card-claude {
+  background-gradient-direction: vertical;
+  background-gradient-start: rgba(217, 119, 87, 0.22);
+  background-gradient-end: rgba(217, 119, 87, 0.04);
+  border-color: rgba(240, 162, 133, 0.28);
+}
+.qb-card-codex {
+  background-gradient-direction: vertical;
+  background-gradient-start: rgba(119, 140, 255, 0.24);
+  background-gradient-end: rgba(79, 91, 255, 0.04);
+  border-color: rgba(171, 161, 255, 0.28);
+}
+
+.qb-card-head { spacing: 12px; }
+.qb-card-logo { icon-size: 2em; }
+.qb-refresh-icon { icon-size: 1.25em; }
+.qb-logo-tile {
+  border-radius: 12px;
+  padding: 7px;
+}
+.qb-logo-tile-claude { background-color: rgba(217, 119, 87, 0.18); }
+.qb-logo-tile-codex { background-color: rgba(119, 140, 255, 0.16); }
+
+.qb-name-row { spacing: 8px; }
+.qb-card-title { font-size: 12pt; font-weight: 800; color: #FFFFFF; }
+.qb-card-sub { font-size: 8.5pt; color: rgba(255, 255, 255, 0.55); }
+.qb-plan {
+  font-size: 8pt;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.9);
+  background-color: rgba(255, 255, 255, 0.10);
+}
+
+.qb-pill {
+  font-size: 8.5pt;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+.qb-pill-live { color: #86EFAC; background-color: rgba(74, 222, 128, 0.14); }
+.qb-pill-idle { color: rgba(255, 255, 255, 0.70); background-color: rgba(255, 255, 255, 0.08); }
+.qb-pill-bad  { color: #FFA19A; background-color: rgba(229, 72, 77, 0.20); }
+
+/* ---------- Windows ---------- */
+.qb-window { spacing: 6px; }
+.qb-window-top { spacing: 4px; }
+.qb-window-label { font-size: 9.5pt; font-weight: 600; color: rgba(255, 255, 255, 0.78); }
+.qb-window-pct {
+  font-size: 17pt;
+  font-weight: 800;
+  color: #FFFFFF;
+  font-feature-settings: "tnum";
+}
+.qb-window-pct.qb-level-warn { color: #FFC46B; }
+.qb-window-pct.qb-level-crit { color: #FF8A80; }
+.qb-window-left { font-size: 9pt; color: rgba(255, 255, 255, 0.55); padding-bottom: 3px; }
+
+.qb-bar {
+  height: 0.6em;
+  color: #FFFFFF; /* track tint */
+}
+
+.qb-window-bottom { spacing: 8px; }
+.qb-reset { font-size: 8.5pt; color: rgba(255, 255, 255, 0.60); }
+.qb-countdown {
+  font-size: 8.5pt;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+  font-feature-settings: "tnum";
+}
+
+.qb-message { font-size: 9pt; color: #FFC9C4; }
+.qb-caption { font-size: 8.5pt; color: rgba(255, 255, 255, 0.55); }
+
+.qb-card-foot { padding-top: 0; }
+.qb-link {
+  font-size: 8.5pt;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.72);
+}
+.qb-link:hover { color: #FFFFFF; background-color: rgba(255, 255, 255, 0.08); }
+.qb-link:focus { box-shadow: inset 0 0 0 2px rgba(120, 160, 255, 0.9); }
+
+/* ================= Desktop widget ================= */
+.qbw {
+  border-radius: 26px;
+  padding: 18px 22px;
+  color: #FFFFFF;
+  background-gradient-direction: vertical;
+  background-gradient-start: rgba(34, 34, 42, 0.86);
+  background-gradient-end: rgba(20, 20, 26, 0.80);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.38);
+}
+.qbw:hover { border-color: rgba(255, 255, 255, 0.18); }
+.qbw:dragging { border-color: rgba(160, 175, 255, 0.55); box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5); }
+
+.qbw-compact .qbw-content { spacing: 30px; }
+.qbw-detailed .qbw-content { spacing: 14px; }
+.qbw-empty { font-size: 10pt; color: rgba(255, 255, 255, 0.7); }
+
+/* Rings */
+.qbw-ring { color: #FFFFFF; }
+.qbw-ring-compact { width: 5.2em; height: 5.2em; }
+.qbw-ring-detailed { width: 6.2em; height: 6.2em; }
+.qbw-ring-logo { icon-size: 2.1em; }
+
+/* Compact block */
+.qbw-block { spacing: 14px; }
+.qbw-text { spacing: 1px; }
+.qbw-name-row { spacing: 8px; }
+.qbw-name { font-size: 10.5pt; font-weight: 700; color: rgba(255, 255, 255, 0.92); }
+.qbw-pct-row { spacing: 5px; }
+.qbw-pct { font-size: 24pt; font-weight: 800; color: #FFFFFF; font-feature-settings: "tnum"; }
+.qbw-unit { font-size: 9pt; color: rgba(255, 255, 255, 0.6); padding-bottom: 6px; }
+.qbw-reset { font-size: 9pt; font-weight: 600; color: rgba(255, 255, 255, 0.78); font-feature-settings: "tnum"; }
+.qbw-others { font-size: 8.5pt; color: rgba(255, 255, 255, 0.55); padding-top: 2px; }
+.qbw-level-warn { color: #FFC46B; }
+.qbw-level-crit { color: #FF8A80; }
+
+.qbw-status { font-size: 7.5pt; font-weight: 700; padding: 1px 7px; border-radius: 999px; }
+.qbw-status-live { color: #86EFAC; background-color: rgba(74, 222, 128, 0.15); }
+.qbw-status-idle { color: rgba(255, 255, 255, 0.65); background-color: rgba(255, 255, 255, 0.08); }
+.qbw-status-bad  { color: #FFA19A; background-color: rgba(229, 72, 77, 0.22); }
+
+/* Detailed sections */
+.qbw-detailed { padding: 18px 18px 14px 18px; }
+.qbw-section {
+  border-radius: 18px;
+  padding: 12px 14px 12px 14px;
+  spacing: 10px;
+  min-width: 20em;
+}
+.qbw-section-claude {
+  background-gradient-direction: vertical;
+  background-gradient-start: rgba(217, 119, 87, 0.20);
+  background-gradient-end: rgba(217, 119, 87, 0.04);
+}
+.qbw-section-codex {
+  background-gradient-direction: vertical;
+  background-gradient-start: rgba(119, 140, 255, 0.22);
+  background-gradient-end: rgba(79, 91, 255, 0.04);
+}
+.qbw-head { spacing: 8px; }
+.qbw-head-logo { icon-size: 1.5em; }
+.qbw-plan { font-size: 7.5pt; font-weight: 700; padding: 1px 7px; border-radius: 999px; background-color: rgba(255, 255, 255, 0.10); }
+.qbw-rings { spacing: 12px; }
+.qbw-ring-col { spacing: 2px; }
+.qbw-ring-pct { font-size: 17pt; font-weight: 800; color: #FFFFFF; font-feature-settings: "tnum"; }
+.qbw-ring-sub { font-size: 7.5pt; color: rgba(255, 255, 255, 0.55); }
+.qbw-window-label { font-size: 9pt; font-weight: 700; color: rgba(255, 255, 255, 0.85); padding-top: 4px; }
+.qbw-when { font-size: 8.5pt; font-weight: 600; color: rgba(255, 255, 255, 0.78); font-feature-settings: "tnum"; }
+.qbw-at { font-size: 8pt; color: rgba(255, 255, 255, 0.5); }
+.qbw-message { font-size: 8.5pt; color: #FFC9C4; }

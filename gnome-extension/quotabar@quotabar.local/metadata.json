@@ -1,0 +1,11 @@
+{
+  "uuid": "quotabar@quotabar.local",
+  "name": "QuotaBar",
+  "description": "Shows how much Claude Code and Codex allowance is left and when each limit resets. Reads data from the local `quotabar` CLI; makes no network requests itself.",
+  "shell-version": [
+    "50"
+  ],
+  "version-name": "0.1.0",
+  "url": "",
+  "settings-schema": "org.gnome.shell.extensions.quotabar"
+}

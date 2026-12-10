@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.quotabar" path="/org/gnome/shell/extensions/quotabar/">
+    <key name="desktop-widget" type="b">
+      <default>false</default>
+      <summary>Show the desktop widget</summary>
+    </key>
+    <key name="widget-layout" type="s">
+      <choices><choice value="compact"/><choice value="detailed"/></choices>
+      <default>'compact'</default>
+      <summary>Desktop widget layout</summary>
+    </key>
+    <key name="widget-x" type="i">
+      <default>-1</default>
+      <summary>Desktop widget x position in stage pixels (-1 = top right of the primary monitor)</summary>
+    </key>
+    <key name="widget-y" type="i">
+      <default>-1</default>
+      <summary>Desktop widget y position in stage pixels (-1 = default)</summary>
+    </key>
+  </schema>
+</schemalist>

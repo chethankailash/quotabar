@@ -1,0 +1,17 @@
+{
+  "cwd": "/current/working/directory",
+  "session_id": "abc123...",
+  "transcript_path": "/path/to/transcript.jsonl",
+  "model": { "id": "claude-opus-5-5", "display_name": "Opus" },
+  "workspace": {
+    "current_dir": "/current/working/directory",
+    "project_dir": "/original/project/directory",
+    "repo": { "host": "github.com", "owner": "anthropics", "name": "claude-code" }
+  },
+  "version": "2.1.90",
+  "context_window": { "context_window_size": 200000, "used_percentage": 8, "remaining_percentage": 92 },
+  "rate_limits": {
+    "five_hour": { "used_percentage": 23.5, "resets_at": 1738425600 },
+    "seven_day": { "used_percentage": 41.2, "resets_at": 1738857600 }
+  }
+}

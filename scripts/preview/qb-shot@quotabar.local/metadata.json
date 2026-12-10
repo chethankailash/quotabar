@@ -1,0 +1,3 @@
+{ "uuid": "qb-shot@quotabar.local", "name": "QuotaBar preview helper (dev only)",
+  "description": "Opens the QuotaBar menu and saves screenshots in a headless test shell.",
+  "shell-version": ["50"] }
