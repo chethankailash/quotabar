@@ -21,8 +21,8 @@ pub fn state_dir() -> io::Result<PathBuf> {
     let base = match std::env::var_os("XDG_STATE_HOME") {
         Some(d) if !d.is_empty() => PathBuf::from(d),
         _ => {
-            let home = std::env::var_os("HOME")
-                .ok_or_else(|| io::Error::other("HOME is not set"))?;
+            let home =
+                std::env::var_os("HOME").ok_or_else(|| io::Error::other("HOME is not set"))?;
             PathBuf::from(home).join(".local/state")
         }
     };
@@ -42,10 +42,16 @@ pub fn ensure_private_dir(dir: &Path) -> io::Result<()> {
     }
     let meta = fs::symlink_metadata(dir)?;
     if !meta.file_type().is_dir() {
-        return Err(io::Error::other(format!("{} is not a directory", dir.display())));
+        return Err(io::Error::other(format!(
+            "{} is not a directory",
+            dir.display()
+        )));
     }
     if meta.uid() != unsafe { libc::getuid() } {
-        return Err(io::Error::other(format!("{} is not owned by the current user", dir.display())));
+        return Err(io::Error::other(format!(
+            "{} is not owned by the current user",
+            dir.display()
+        )));
     }
     if meta.permissions().mode() & 0o777 != 0o700 {
         fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
@@ -65,7 +71,10 @@ pub fn load_sample(dir: &Path, provider: &str) -> io::Result<Option<Sample>> {
         Err(e) => return Err(e),
     };
     if !meta.file_type().is_file() {
-        return Err(io::Error::other(format!("{} is not a regular file", path.display())));
+        return Err(io::Error::other(format!(
+            "{} is not a regular file",
+            path.display()
+        )));
     }
     let bytes = fs::read(&path)?;
     serde_json::from_slice(&bytes)
@@ -83,9 +92,10 @@ pub enum StoreOutcome {
 pub fn store_sample(dir: &Path, sample: &Sample) -> io::Result<StoreOutcome> {
     ensure_private_dir(dir)?;
     if let Ok(Some(existing)) = load_sample(dir, &sample.provider)
-        && existing.observed_at > sample.observed_at {
-            return Ok(StoreOutcome::IgnoredOlder);
-        }
+        && existing.observed_at > sample.observed_at
+    {
+        return Ok(StoreOutcome::IgnoredOlder);
+    }
 
     let json = serde_json::to_vec_pretty(sample).map_err(io::Error::other)?;
     write_atomic(dir, &format!("{}.json", sample.provider), &json)?;
@@ -139,7 +149,10 @@ pub fn save_attempt(dir: &Path, provider: &str, attempt: &Attempt) -> io::Result
 
 fn append_history(dir: &Path, sample: &Sample) -> io::Result<()> {
     let path = dir.join("history.jsonl");
-    if fs::metadata(&path).map(|m| m.len() > HISTORY_MAX_BYTES).unwrap_or(false) {
+    if fs::metadata(&path)
+        .map(|m| m.len() > HISTORY_MAX_BYTES)
+        .unwrap_or(false)
+    {
         fs::rename(&path, dir.join("history.jsonl.1"))?;
     }
     let mut f: File = OpenOptions::new()
@@ -156,7 +169,7 @@ fn append_history(dir: &Path, sample: &Sample) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Window, RECORD_VERSION};
+    use crate::model::{RECORD_VERSION, Window};
 
     fn temp_dir(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("quotabar-test-{name}-{}", std::process::id()));
@@ -187,8 +200,14 @@ mod tests {
     fn round_trip_with_private_permissions() {
         let dir = temp_dir("roundtrip");
         store_sample(&dir, &sample(100, 10.0)).unwrap();
-        assert_eq!(load_sample(&dir, "claude").unwrap().unwrap(), sample(100, 10.0));
-        assert_eq!(fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(
+            load_sample(&dir, "claude").unwrap().unwrap(),
+            sample(100, 10.0)
+        );
+        assert_eq!(
+            fs::metadata(&dir).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
         let f = fs::metadata(dir.join("claude.json")).unwrap();
         assert_eq!(f.permissions().mode() & 0o777, 0o600);
         fs::remove_dir_all(&dir).unwrap();
@@ -198,8 +217,14 @@ mod tests {
     fn older_sample_is_ignored() {
         let dir = temp_dir("older");
         store_sample(&dir, &sample(200, 50.0)).unwrap();
-        assert!(matches!(store_sample(&dir, &sample(100, 10.0)).unwrap(), StoreOutcome::IgnoredOlder));
-        assert_eq!(load_sample(&dir, "claude").unwrap().unwrap().observed_at, 200);
+        assert!(matches!(
+            store_sample(&dir, &sample(100, 10.0)).unwrap(),
+            StoreOutcome::IgnoredOlder
+        ));
+        assert_eq!(
+            load_sample(&dir, "claude").unwrap().unwrap().observed_at,
+            200
+        );
         fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -207,7 +232,10 @@ mod tests {
     fn attempt_round_trip() {
         let dir = temp_dir("attempt");
         assert!(load_attempt(&dir, "codex").is_none());
-        let a = Attempt { at: 5, outcome: "unauthorized".into() };
+        let a = Attempt {
+            at: 5,
+            outcome: "unauthorized".into(),
+        };
         save_attempt(&dir, "codex", &a).unwrap();
         assert_eq!(load_attempt(&dir, "codex"), Some(a));
         fs::remove_dir_all(&dir).unwrap();

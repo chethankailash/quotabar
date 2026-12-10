@@ -11,8 +11,8 @@
 //! This is the only request QuotaBar sends. In particular it never calls the method that
 //! consumes rate-limit reset credits (UX-05). The account id in the response is ignored.
 
-use crate::model::{Sample, Window, RECORD_VERSION};
-use serde_json::{json, Map, Value};
+use crate::model::{RECORD_VERSION, Sample, Window};
+use serde_json::{Map, Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -27,10 +27,30 @@ const MAX_LINE_BYTES: u64 = 1024 * 1024;
 /// Environment passed to the child. Everything else is dropped (SE-03). Proxy and CA
 /// variables are kept so the user's network policy still applies (SE-05).
 const ENV_ALLOWLIST: &[&str] = &[
-    "HOME", "USER", "LOGNAME", "PATH", "LANG", "LC_ALL", "TZ", "TMPDIR",
-    "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR",
-    "CODEX_HOME", "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY",
-    "all_proxy", "NO_PROXY", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR",
+    "HOME",
+    "USER",
+    "LOGNAME",
+    "PATH",
+    "LANG",
+    "LC_ALL",
+    "TZ",
+    "TMPDIR",
+    "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME",
+    "XDG_STATE_HOME",
+    "XDG_CACHE_HOME",
+    "XDG_RUNTIME_DIR",
+    "CODEX_HOME",
+    "HTTPS_PROXY",
+    "https_proxy",
+    "HTTP_PROXY",
+    "http_proxy",
+    "ALL_PROXY",
+    "all_proxy",
+    "NO_PROXY",
+    "no_proxy",
+    "SSL_CERT_FILE",
+    "SSL_CERT_DIR",
 ];
 
 #[derive(Debug, PartialEq)]
@@ -111,7 +131,11 @@ pub fn fetch(codex: &Path, now: impl Fn() -> i64) -> Result<Sample, FetchError> 
     let mut cmd = Command::new(codex);
     cmd.arg("app-server")
         .env_clear()
-        .envs(ENV_ALLOWLIST.iter().filter_map(|k| std::env::var_os(k).map(|v| (*k, v))))
+        .envs(
+            ENV_ALLOWLIST
+                .iter()
+                .filter_map(|k| std::env::var_os(k).map(|v| (*k, v))),
+        )
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null()) // never read or persisted (SE-01)
@@ -128,7 +152,10 @@ pub fn fetch(codex: &Path, now: impl Fn() -> i64) -> Result<Sample, FetchError> 
         let mut reader = BufReader::new(stdout);
         loop {
             let mut buf = Vec::new();
-            match (&mut reader).take(MAX_LINE_BYTES + 1).read_until(b'\n', &mut buf) {
+            match (&mut reader)
+                .take(MAX_LINE_BYTES + 1)
+                .read_until(b'\n', &mut buf)
+            {
                 Ok(0) => break,
                 Ok(_) if buf.len() as u64 > MAX_LINE_BYTES => {
                     let _ = tx.send(Err("app-server sent an oversized message".into()));
@@ -161,7 +188,7 @@ pub fn fetch(codex: &Path, now: impl Fn() -> i64) -> Result<Sample, FetchError> 
             Ok(Err(why)) => return Err(FetchError::Failed(why)),
             Err(mpsc::RecvTimeoutError::Timeout) => return Err(FetchError::Timeout),
             Err(mpsc::RecvTimeoutError::Disconnected) => {
-                return Err(FetchError::Failed("app-server exited unexpectedly".into()))
+                return Err(FetchError::Failed("app-server exited unexpectedly".into()));
             }
         };
         let Ok(msg) = serde_json::from_slice::<Value>(&line) else {
@@ -170,7 +197,9 @@ pub fn fetch(codex: &Path, now: impl Fn() -> i64) -> Result<Sample, FetchError> 
         match msg.get("id").and_then(Value::as_i64) {
             Some(1) => {
                 if msg.get("error").is_some() {
-                    return Err(FetchError::Failed("app-server rejected initialization".into()));
+                    return Err(FetchError::Failed(
+                        "app-server rejected initialization".into(),
+                    ));
                 }
                 server_version = msg
                     .pointer("/result/userAgent")
@@ -202,16 +231,30 @@ pub fn fetch(codex: &Path, now: impl Fn() -> i64) -> Result<Sample, FetchError> 
 /// The user agent looks like `quotabar/0.175.0 (Ubuntu ...)`; the version is the server's.
 fn version_from_user_agent(ua: &str) -> Option<String> {
     let v = ua.split_whitespace().next()?.split('/').nth(1)?;
-    (v.len() <= 32 && !v.is_empty() && v.chars().all(|c| c.is_ascii_alphanumeric() || ".-+".contains(c)))
-        .then(|| v.to_string())
+    (v.len() <= 32
+        && !v.is_empty()
+        && v.chars()
+            .all(|c| c.is_ascii_alphanumeric() || ".-+".contains(c)))
+    .then(|| v.to_string())
 }
 
 fn classify_error(err: &Value) -> FetchError {
     if err.pointer("/data/reason").and_then(Value::as_str) == Some("usageUnavailable") {
         return FetchError::Unsupported;
     }
-    let message = err.get("message").and_then(Value::as_str).unwrap_or("").to_ascii_lowercase();
-    let auth_markers = ["401", "unauthorized", "not logged in", "sign in", "login", "authentication"];
+    let message = err
+        .get("message")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let auth_markers = [
+        "401",
+        "unauthorized",
+        "not logged in",
+        "sign in",
+        "login",
+        "authentication",
+    ];
     if auth_markers.iter().any(|m| message.contains(m)) {
         FetchError::Unauthorized
     } else {
@@ -223,7 +266,8 @@ fn classify_error(err: &Value) -> FetchError {
 fn sanitize_label(s: &str) -> Option<String> {
     let ok = !s.is_empty()
         && s.len() <= 40
-        && s.chars().all(|c| c.is_ascii_alphanumeric() || " ._-".contains(c));
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || " ._-".contains(c));
     ok.then(|| s.to_string())
 }
 
@@ -257,17 +301,23 @@ pub fn parse_rate_limits(result: &Value, now: i64) -> Result<Sample, FetchError>
         }
     }
     if buckets.is_empty()
-        && let Some(snap) = result.get("rateLimits").and_then(Value::as_object) {
-            let id = snap.get("limitId").and_then(Value::as_str).unwrap_or("codex");
-            buckets.push((id.to_string(), snap));
-        }
+        && let Some(snap) = result.get("rateLimits").and_then(Value::as_object)
+    {
+        let id = snap
+            .get("limitId")
+            .and_then(Value::as_str)
+            .unwrap_or("codex");
+        buckets.push((id.to_string(), snap));
+    }
     // Default pool first, the rest in a stable order.
     buckets.sort_by_key(|(id, _)| (id != "codex", id.clone()));
 
     let mut windows = Vec::new();
     let mut plan = None;
     for (id, snap) in &buckets {
-        let Some(id) = sanitize_label(id) else { continue };
+        let Some(id) = sanitize_label(id) else {
+            continue;
+        };
         let pool = if id == "codex" {
             None
         } else {
@@ -279,7 +329,10 @@ pub fn parse_rate_limits(result: &Value, now: i64) -> Result<Sample, FetchError>
             )
         };
         if plan.is_none() {
-            plan = snap.get("planType").and_then(Value::as_str).and_then(sanitize_label);
+            plan = snap
+                .get("planType")
+                .and_then(Value::as_str)
+                .and_then(sanitize_label);
         }
         for slot in ["primary", "secondary"] {
             if let Some((used, duration_secs, resets_at)) = snap.get(slot).and_then(parse_window) {
@@ -324,7 +377,11 @@ mod tests {
         assert_eq!(s.provider, "codex");
         assert_eq!(s.plan.as_deref(), Some("plus"));
         assert_eq!(s.usage_allowed, Some(true));
-        assert_eq!(s.windows.len(), 2, "rateLimits mirror must not be double counted");
+        assert_eq!(
+            s.windows.len(),
+            2,
+            "rateLimits mirror must not be double counted"
+        );
         assert_eq!(s.windows[0].id, "codex.primary");
         assert_eq!(s.windows[0].used_percent, 31.0);
         assert_eq!(s.windows[0].duration_secs, Some(300 * 60));
@@ -371,16 +428,21 @@ mod tests {
         let observed_401 = json!({"code": -32603, "message":
             "failed to fetch codex rate limits: GET https://chatgpt.com/backend-api/wham/usage failed: 401 Unauthorized"});
         assert_eq!(classify_error(&observed_401), FetchError::Unauthorized);
-        let unavailable = json!({"code": -32600, "message": "x", "data": {"reason": "usageUnavailable"}});
+        let unavailable =
+            json!({"code": -32600, "message": "x", "data": {"reason": "usageUnavailable"}});
         assert_eq!(classify_error(&unavailable), FetchError::Unsupported);
         let other = json!({"code": -32603, "message": "connection reset"});
-        assert_eq!(classify_error(&other), FetchError::Failed("app-server error -32603".into()));
+        assert_eq!(
+            classify_error(&other),
+            FetchError::Failed("app-server error -32603".into())
+        );
     }
 
     #[test]
     fn user_agent_version() {
         assert_eq!(
-            version_from_user_agent("quotabar/0.175.0 (Ubuntu 26.4.0; x86_64) gnome-terminal").as_deref(),
+            version_from_user_agent("quotabar/0.175.0 (Ubuntu 26.4.0; x86_64) gnome-terminal")
+                .as_deref(),
             Some("0.175.0")
         );
         assert_eq!(version_from_user_agent("garbage"), None);

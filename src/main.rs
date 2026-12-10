@@ -15,7 +15,11 @@ use std::path::Path;
 use std::process::ExitCode;
 
 #[derive(Parser)]
-#[command(name = "quotabar", version, about = "Shows remaining AI coding allowance and reset times")]
+#[command(
+    name = "quotabar",
+    version,
+    about = "Shows remaining AI coding allowance and reset times"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -81,12 +85,18 @@ fn now() -> i64 {
 /// Absolute path of an executable on PATH.
 pub(crate) fn find_on_path(binary: &str) -> Option<std::path::PathBuf> {
     let paths = std::env::var_os("PATH")?;
-    std::env::split_paths(&paths).map(|dir| dir.join(binary)).find(|p| {
-        p.is_absolute()
-            && std::fs::metadata(p)
-                .map(|m| m.is_file() && std::os::unix::fs::PermissionsExt::mode(&m.permissions()) & 0o111 != 0)
-                .unwrap_or(false)
-    })
+    std::env::split_paths(&paths)
+        .map(|dir| dir.join(binary))
+        .find(|p| {
+            p.is_absolute()
+                && std::fs::metadata(p)
+                    .map(|m| {
+                        m.is_file()
+                            && std::os::unix::fs::PermissionsExt::mode(&m.permissions()) & 0o111
+                                != 0
+                    })
+                    .unwrap_or(false)
+        })
 }
 
 fn on_path(binary: &str) -> bool {
@@ -181,7 +191,14 @@ fn codex_view(dir: &Path, now: i64, refresh: bool) -> ProviderView {
         Ok(_) => "ok",
         Err(e) => e.kind(),
     };
-    let _ = store::save_attempt(dir, "codex", &store::Attempt { at: now, outcome: outcome.into() });
+    let _ = store::save_attempt(
+        dir,
+        "codex",
+        &store::Attempt {
+            at: now,
+            outcome: outcome.into(),
+        },
+    );
     match result {
         Ok(sample) => {
             if let Err(e) = store::store_sample(dir, &sample) {
@@ -203,7 +220,11 @@ fn build_report(filter: Option<Provider>, refresh: bool) -> Result<StatusReport,
     if filter.is_none_or(|p| p == Provider::Codex) {
         providers.push(codex_view(&dir, now, refresh));
     }
-    Ok(StatusReport { version: model::RECORD_VERSION, generated_at: now, providers })
+    Ok(StatusReport {
+        version: model::RECORD_VERSION,
+        generated_at: now,
+        providers,
+    })
 }
 
 fn cmd_status(json: bool, line: bool, provider: Option<Provider>, refresh: bool) -> ExitCode {
@@ -215,7 +236,10 @@ fn cmd_status(json: bool, line: bool, provider: Option<Provider>, refresh: bool)
         }
     };
     if json {
-        println!("{}", serde_json::to_string_pretty(&report).expect("report serializes"));
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&report).expect("report serializes")
+        );
     } else if line {
         println!("{}", status::render_line(&report));
     } else {
@@ -239,7 +263,8 @@ fn cmd_hook_claude(quiet: bool) -> ExitCode {
 
     let now = now();
     match claude::parse_statusline(&input, now) {
-        Ok(Some(sample)) => match store::state_dir().and_then(|d| store::store_sample(&d, &sample)) {
+        Ok(Some(sample)) => match store::state_dir().and_then(|d| store::store_sample(&d, &sample))
+        {
             Ok(_) => {}
             Err(e) => eprintln!("quotabar hook: cannot store sample: {e}"),
         },
@@ -247,11 +272,17 @@ fn cmd_hook_claude(quiet: bool) -> ExitCode {
         Err(e) => eprintln!("quotabar hook: {e}"),
     }
 
-    if !quiet
-        && let Ok(report) = build_report(Some(Provider::Claude), false) {
-            let line = status::render_line(&report);
-            println!("{}", if line.is_empty() { "QuotaBar: waiting for usage data".into() } else { line });
-        }
+    if !quiet && let Ok(report) = build_report(Some(Provider::Claude), false) {
+        let line = status::render_line(&report);
+        println!(
+            "{}",
+            if line.is_empty() {
+                "QuotaBar: waiting for usage data".into()
+            } else {
+                line
+            }
+        );
+    }
     ExitCode::SUCCESS
 }
 
@@ -264,7 +295,10 @@ fn cmd_purge(yes: bool) -> ExitCode {
         }
     };
     if !yes {
-        println!("This deletes {} and everything in it. Re-run with --yes to confirm.", dir.display());
+        println!(
+            "This deletes {} and everything in it. Re-run with --yes to confirm.",
+            dir.display()
+        );
         return ExitCode::SUCCESS;
     }
     match std::fs::remove_dir_all(&dir) {
@@ -275,15 +309,29 @@ fn cmd_purge(yes: bool) -> ExitCode {
             return ExitCode::from(1);
         }
     }
-    println!("Claude Code's statusLine setting is unchanged; remove it with `quotabar setup claude --undo`.");
+    println!(
+        "Claude Code's statusLine setting is unchanged; remove it with `quotabar setup claude --undo`."
+    );
     ExitCode::SUCCESS
 }
 
 fn main() -> ExitCode {
     match Cli::parse().command {
-        Command::Status { json, line, provider, refresh } => cmd_status(json, line, provider, refresh),
-        Command::Hook { provider: HookProvider::Claude, quiet } => cmd_hook_claude(quiet),
-        Command::Setup { provider: HookProvider::Claude, apply, undo } => match setup::run(apply, undo) {
+        Command::Status {
+            json,
+            line,
+            provider,
+            refresh,
+        } => cmd_status(json, line, provider, refresh),
+        Command::Hook {
+            provider: HookProvider::Claude,
+            quiet,
+        } => cmd_hook_claude(quiet),
+        Command::Setup {
+            provider: HookProvider::Claude,
+            apply,
+            undo,
+        } => match setup::run(apply, undo) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
                 eprintln!("quotabar: {e}");

@@ -1,8 +1,8 @@
 //! Turns stored samples into a status view: freshness, remaining percent, countdowns.
 
 use crate::model::{
-    format_duration, format_percent, remaining_percent, window_label, window_labels, Sample,
-    STALE_AFTER_SECS,
+    STALE_AFTER_SECS, Sample, format_duration, format_percent, remaining_percent, window_label,
+    window_labels,
 };
 use chrono::{Local, TimeZone};
 use serde::Serialize;
@@ -78,8 +78,9 @@ impl ProviderView {
             .windows
             .iter()
             .map(|w| {
-                let reset_pending =
-                    w.resets_at.is_some_and(|r| r <= now && r > sample.observed_at);
+                let reset_pending = w
+                    .resets_at
+                    .is_some_and(|r| r <= now && r > sample.observed_at);
                 let (label, short_label) = window_labels(w);
                 WindowView {
                     id: w.id.clone(),
@@ -95,7 +96,11 @@ impl ProviderView {
             .collect();
         ProviderView {
             provider: sample.provider.clone(),
-            state: if age > STALE_AFTER_SECS { State::Stale } else { State::Fresh },
+            state: if age > STALE_AFTER_SECS {
+                State::Stale
+            } else {
+                State::Fresh
+            },
             observed_at: Some(sample.observed_at),
             age_secs: Some(age),
             source: Some(sample.source.clone()),
@@ -142,7 +147,9 @@ impl StatusReport {
             .filter(|p| p.state != State::NotInstalled)
             .collect();
         if relevant.is_empty()
-            || relevant.iter().all(|p| p.state == State::Error && p.windows.is_empty())
+            || relevant
+                .iter()
+                .all(|p| p.state == State::Error && p.windows.is_empty())
         {
             return 1;
         }
@@ -179,7 +186,11 @@ pub fn render_human(report: &StatusReport) -> String {
             State::Fresh | State::Stale => format!(
                 "{}  ·  {}, observed {} ago via {}",
                 p.title(),
-                if p.state == State::Fresh { "fresh" } else { "STALE" },
+                if p.state == State::Fresh {
+                    "fresh"
+                } else {
+                    "STALE"
+                },
                 format_duration(p.age_secs.unwrap_or(0)),
                 p.source.as_deref().unwrap_or("unknown"),
             ),
@@ -259,13 +270,15 @@ pub fn render_line(report: &StatusReport) -> String {
                 .iter()
                 .enumerate()
                 .map(|(i, w)| {
-                    let mut s = format!("{} {}", w.short_label, format_percent(w.remaining_percent));
+                    let mut s =
+                        format!("{} {}", w.short_label, format_percent(w.remaining_percent));
                     if w.reset_pending {
                         s.push_str(" · reset?");
                     } else if i == 0
-                        && let Some(secs) = w.resets_in_secs {
-                            s.push_str(&format!(" · {}", format_duration(secs)));
-                        }
+                        && let Some(secs) = w.resets_in_secs
+                    {
+                        s.push_str(&format!(" · {}", format_duration(secs)));
+                    }
                     s
                 })
                 .collect();
@@ -275,7 +288,12 @@ pub fn render_line(report: &StatusReport) -> String {
                 State::Error => " (refresh failed)",
                 _ => "",
             };
-            Some(format!("{} {}{}", p.display_name(), windows.join(" | "), stale))
+            Some(format!(
+                "{} {}{}",
+                p.display_name(),
+                windows.join(" | "),
+                stale
+            ))
         })
         .collect();
     parts.join("  ")
@@ -284,7 +302,7 @@ pub fn render_line(report: &StatusReport) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Window, RECORD_VERSION};
+    use crate::model::{RECORD_VERSION, Window};
 
     fn sample(observed_at: i64, windows: Vec<Window>) -> Sample {
         Sample {
@@ -300,14 +318,26 @@ mod tests {
     }
 
     fn win(id: &str, used: f64, resets_at: Option<i64>) -> Window {
-        Window { id: id.into(), duration_secs: None, used_percent: used, resets_at, pool: None }
+        Window {
+            id: id.into(),
+            duration_secs: None,
+            used_percent: used,
+            resets_at,
+            pool: None,
+        }
     }
 
     #[test]
     fn fresh_then_stale() {
         let s = sample(1000, vec![win("five_hour", 28.0, Some(10_000))]);
-        assert_eq!(ProviderView::from_sample(&s, 1000 + 300).state, State::Fresh);
-        assert_eq!(ProviderView::from_sample(&s, 1000 + 301).state, State::Stale);
+        assert_eq!(
+            ProviderView::from_sample(&s, 1000 + 300).state,
+            State::Fresh
+        );
+        assert_eq!(
+            ProviderView::from_sample(&s, 1000 + 301).state,
+            State::Stale
+        );
     }
 
     #[test]
@@ -315,7 +345,11 @@ mod tests {
         let s = sample(1000, vec![win("five_hour", 28.0, Some(1000 + 9240))]);
         let v = ProviderView::from_sample(&s, 1000);
         assert_eq!(v.windows[0].remaining_percent, 72.0);
-        let report = StatusReport { version: 1, generated_at: 1000, providers: vec![v] };
+        let report = StatusReport {
+            version: 1,
+            generated_at: 1000,
+            providers: vec![v],
+        };
         assert_eq!(render_line(&report), "Claude 5h 72% · 2h 34m");
     }
 
@@ -324,7 +358,11 @@ mod tests {
         let s = sample(1000, vec![win("five_hour", 90.0, Some(2000))]);
         let v = ProviderView::from_sample(&s, 2001);
         assert!(v.windows[0].reset_pending);
-        let report = StatusReport { version: 1, generated_at: 2001, providers: vec![v] };
+        let report = StatusReport {
+            version: 1,
+            generated_at: 2001,
+            providers: vec![v],
+        };
         assert_eq!(report.exit_code(), 2);
     }
 
@@ -343,14 +381,33 @@ mod tests {
 
     #[test]
     fn codex_line_and_header() {
-        let mut s = sample(1000, vec![
-            Window { id: "codex.primary".into(), duration_secs: Some(18_000), used_percent: 31.0, resets_at: Some(1000 + 3600 * 4 + 600), pool: None },
-            Window { id: "codex.secondary".into(), duration_secs: Some(604_800), used_percent: 16.0, resets_at: Some(1000 + 86_400 * 6), pool: None },
-        ]);
+        let mut s = sample(
+            1000,
+            vec![
+                Window {
+                    id: "codex.primary".into(),
+                    duration_secs: Some(18_000),
+                    used_percent: 31.0,
+                    resets_at: Some(1000 + 3600 * 4 + 600),
+                    pool: None,
+                },
+                Window {
+                    id: "codex.secondary".into(),
+                    duration_secs: Some(604_800),
+                    used_percent: 16.0,
+                    resets_at: Some(1000 + 86_400 * 6),
+                    pool: None,
+                },
+            ],
+        );
         s.provider = "codex".into();
         s.plan = Some("plus".into());
         let v = ProviderView::from_sample(&s, 1000);
-        let report = StatusReport { version: 1, generated_at: 1000, providers: vec![v] };
+        let report = StatusReport {
+            version: 1,
+            generated_at: 1000,
+            providers: vec![v],
+        };
         assert_eq!(render_line(&report), "Codex 5h 69% · 4h 10m | 7d 84%");
         assert!(render_human(&report).starts_with("Codex (plus)  ·  fresh"));
     }
@@ -358,8 +415,13 @@ mod tests {
     #[test]
     fn unauthorized_keeps_last_known() {
         let s = sample(1000, vec![win("five_hour", 40.0, None)]);
-        let v = ProviderView::from_sample(&s, 1060).with_state(State::Unauthorized, Some("Run `codex login`.".into()));
-        let report = StatusReport { version: 1, generated_at: 1060, providers: vec![v] };
+        let v = ProviderView::from_sample(&s, 1060)
+            .with_state(State::Unauthorized, Some("Run `codex login`.".into()));
+        let report = StatusReport {
+            version: 1,
+            generated_at: 1060,
+            providers: vec![v],
+        };
         assert_eq!(render_line(&report), "Claude 5h 60% (signed out)");
         assert!(render_human(&report).contains("NOT SIGNED IN, last known values from 1m ago"));
         assert_eq!(report.exit_code(), 2);
@@ -381,17 +443,30 @@ mod tests {
 
     #[test]
     fn exit_codes() {
-        let fresh = ProviderView::from_sample(&sample(1000, vec![win("five_hour", 1.0, None)]), 1000);
+        let fresh =
+            ProviderView::from_sample(&sample(1000, vec![win("five_hour", 1.0, None)]), 1000);
         let missing = ProviderView::empty("codex", State::NotInstalled, None);
-        let r = StatusReport { version: 1, generated_at: 1000, providers: vec![fresh, missing] };
+        let r = StatusReport {
+            version: 1,
+            generated_at: 1000,
+            providers: vec![fresh, missing],
+        };
         assert_eq!(r.exit_code(), 0);
 
         let waiting = ProviderView::empty("claude", State::Waiting, None);
-        let r = StatusReport { version: 1, generated_at: 1000, providers: vec![waiting] };
+        let r = StatusReport {
+            version: 1,
+            generated_at: 1000,
+            providers: vec![waiting],
+        };
         assert_eq!(r.exit_code(), 2);
 
         let none = ProviderView::empty("claude", State::NotInstalled, None);
-        let r = StatusReport { version: 1, generated_at: 1000, providers: vec![none] };
+        let r = StatusReport {
+            version: 1,
+            generated_at: 1000,
+            providers: vec![none],
+        };
         assert_eq!(r.exit_code(), 1);
     }
 }

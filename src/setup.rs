@@ -22,7 +22,9 @@ pub fn claude_settings_path() -> io::Result<PathBuf> {
 }
 
 fn shell_quote(s: &str) -> String {
-    if s.chars().all(|c| c.is_ascii_alphanumeric() || "/._-+".contains(c)) {
+    if s.chars()
+        .all(|c| c.is_ascii_alphanumeric() || "/._-+".contains(c))
+    {
         s.to_string()
     } else {
         format!("'{}'", s.replace('\'', r"'\''"))
@@ -33,7 +35,9 @@ fn shell_quote(s: &str) -> String {
 /// not depend on Claude Code's PATH.
 pub fn hook_command() -> io::Result<String> {
     let exe = std::env::current_exe()?;
-    let exe = exe.to_str().ok_or_else(|| io::Error::other("binary path is not UTF-8"))?;
+    let exe = exe
+        .to_str()
+        .ok_or_else(|| io::Error::other("binary path is not UTF-8"))?;
     Ok(format!("{} hook claude", shell_quote(exe)))
 }
 
@@ -60,14 +64,24 @@ fn load(path: &Path) -> io::Result<Loaded> {
                 match serde_json::from_slice::<Value>(&raw) {
                     Ok(Value::Object(m)) => m,
                     Ok(_) => return Err(io::Error::other("settings.json is not a JSON object")),
-                    Err(e) => return Err(io::Error::other(format!("settings.json is not valid JSON: {e}"))),
+                    Err(e) => {
+                        return Err(io::Error::other(format!(
+                            "settings.json is not valid JSON: {e}"
+                        )));
+                    }
                 }
             };
-            Ok(Loaded { root, mtime, raw: Some(raw) })
+            Ok(Loaded {
+                root,
+                mtime,
+                raw: Some(raw),
+            })
         }
-        Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            Ok(Loaded { root: Map::new(), mtime: None, raw: None })
-        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Loaded {
+            root: Map::new(),
+            mtime: None,
+            raw: None,
+        }),
         Err(e) => Err(e),
     }
 }
@@ -84,14 +98,20 @@ fn write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
 }
 
 /// Back up, then atomically replace settings.json, unless it changed since `loaded` was read.
-fn save(path: &Path, loaded: &Loaded, new_root: &Map<String, Value>) -> io::Result<Option<PathBuf>> {
+fn save(
+    path: &Path,
+    loaded: &Loaded,
+    new_root: &Map<String, Value>,
+) -> io::Result<Option<PathBuf>> {
     let current_mtime = fs::metadata(path).ok().and_then(|m| m.modified().ok());
     if current_mtime != loaded.mtime {
         return Err(io::Error::other(
             "settings.json changed while QuotaBar was editing it; nothing was written, try again",
         ));
     }
-    let dir = path.parent().ok_or_else(|| io::Error::other("settings path has no parent"))?;
+    let dir = path
+        .parent()
+        .ok_or_else(|| io::Error::other("settings path has no parent"))?;
     fs::create_dir_all(dir)?;
 
     let backup = match &loaded.raw {
@@ -99,7 +119,11 @@ fn save(path: &Path, loaded: &Loaded, new_root: &Map<String, Value>) -> io::Resu
             let stamp = chrono::Utc::now().format("%Y%m%dT%H%M%SZ");
             let mut n = 0;
             loop {
-                let suffix = if n == 0 { String::new() } else { format!("-{n}") };
+                let suffix = if n == 0 {
+                    String::new()
+                } else {
+                    format!("-{n}")
+                };
                 let b = dir.join(format!("settings.json.quotabar-backup-{stamp}{suffix}"));
                 match write_private(&b, raw) {
                     Ok(()) => break Some(b),
@@ -111,9 +135,13 @@ fn save(path: &Path, loaded: &Loaded, new_root: &Map<String, Value>) -> io::Resu
         None => None,
     };
 
-    let mut bytes = serde_json::to_vec_pretty(&Value::Object(new_root.clone())).map_err(io::Error::other)?;
+    let mut bytes =
+        serde_json::to_vec_pretty(&Value::Object(new_root.clone())).map_err(io::Error::other)?;
     bytes.push(b'\n');
-    let tmp = dir.join(format!(".settings.json.quotabar.{}.tmp", std::process::id()));
+    let tmp = dir.join(format!(
+        ".settings.json.quotabar.{}.tmp",
+        std::process::id()
+    ));
     let result = write_private(&tmp, &bytes).and_then(|()| fs::rename(&tmp, path));
     if result.is_err() {
         let _ = fs::remove_file(&tmp);
@@ -167,7 +195,12 @@ pub fn run(apply: bool, undo: bool) -> io::Result<()> {
     }
 
     println!("\nProposed change (only the \"statusLine\" key is touched):\n");
-    println!("  \"statusLine\": {}", serde_json::to_string_pretty(&proposed).unwrap_or_default().replace('\n', "\n  "));
+    println!(
+        "  \"statusLine\": {}",
+        serde_json::to_string_pretty(&proposed)
+            .unwrap_or_default()
+            .replace('\n', "\n  ")
+    );
     println!(
         "\nWhat it does: Claude Code pipes its status JSON to QuotaBar after each response.\n\
          QuotaBar keeps only the 5-hour and 7-day percentages, reset times and the Claude Code\n\
@@ -186,7 +219,9 @@ pub fn run(apply: bool, undo: bool) -> io::Result<()> {
     if let Some(b) = backup {
         println!("Backup: {}", b.display());
     }
-    println!("Undo any time with `quotabar setup claude --undo`. New Claude Code sessions pick it up.");
+    println!(
+        "Undo any time with `quotabar setup claude --undo`. New Claude Code sessions pick it up."
+    );
     Ok(())
 }
 
@@ -196,9 +231,15 @@ mod tests {
 
     #[test]
     fn ownership_detection() {
-        assert!(is_owned(&serde_json::json!({"command": "/usr/bin/quotabar hook claude"})));
-        assert!(is_owned(&serde_json::json!({"command": "/x/quotabar hook claude --quiet"})));
-        assert!(!is_owned(&serde_json::json!({"command": "~/.claude/statusline.sh"})));
+        assert!(is_owned(
+            &serde_json::json!({"command": "/usr/bin/quotabar hook claude"})
+        ));
+        assert!(is_owned(
+            &serde_json::json!({"command": "/x/quotabar hook claude --quiet"})
+        ));
+        assert!(!is_owned(
+            &serde_json::json!({"command": "~/.claude/statusline.sh"})
+        ));
         assert!(!is_owned(&serde_json::json!({"type": "command"})));
     }
 
@@ -219,7 +260,10 @@ mod tests {
 
         let loaded = load(&path).unwrap();
         let mut root = loaded.root.clone();
-        root.insert("statusLine".into(), serde_json::json!({"type":"command","command":"q hook claude"}));
+        root.insert(
+            "statusLine".into(),
+            serde_json::json!({"type":"command","command":"q hook claude"}),
+        );
         let backup = save(&path, &loaded, &root).unwrap().unwrap();
         assert!(backup.exists());
 

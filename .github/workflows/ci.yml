@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Rust (fmt, clippy, test, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Test
+        run: cargo test --locked
+      - name: Release build
+        run: cargo build --release --locked
+      - name: Smoke test CLI
+        run: |
+          ./target/release/quotabar --help
+          ./target/release/quotabar status --help
+
+  extension:
+    name: GNOME extension and scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install GLib schema compiler
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libglib2.0-bin
+      - name: JavaScript syntax
+        run: |
+          for f in gnome-extension/*/*.js scripts/preview/*/*.js; do
+            echo "node --check $f"
+            node --check "$f"
+          done
+      - name: GSettings schema
+        run: glib-compile-schemas --strict --dry-run gnome-extension/quotabar@quotabar.local/schemas
+      - name: Extension metadata
+        run: |
+          for f in gnome-extension/*/metadata.json scripts/preview/*/metadata.json; do
+            node -e "JSON.parse(require('fs').readFileSync('$f','utf8'))" && echo "ok $f"
+          done
+      - name: Shell script syntax
+        run: for f in scripts/*.sh; do bash -n "$f" && echo "ok $f"; done

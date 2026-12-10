@@ -4,7 +4,7 @@
 //! Everything else in the payload (paths, session ids, transcript locations) is ignored
 //! and never stored (SE-01).
 
-use crate::model::{Sample, Window, RECORD_VERSION};
+use crate::model::{RECORD_VERSION, Sample, Window};
 use serde_json::Value;
 
 /// Payloads larger than this are rejected outright (SE-03).
@@ -19,7 +19,9 @@ pub fn parse_statusline(input: &[u8], now: i64) -> Result<Option<Sample>, String
         return Err(format!("input larger than {MAX_INPUT_BYTES} bytes"));
     }
     let root: Value = serde_json::from_slice(input).map_err(|e| format!("invalid JSON: {e}"))?;
-    let root = root.as_object().ok_or("statusLine input is not a JSON object")?;
+    let root = root
+        .as_object()
+        .ok_or("statusLine input is not a JSON object")?;
 
     let windows: Vec<Window> = match root.get("rate_limits").and_then(Value::as_object) {
         Some(limits) => WINDOWS
@@ -46,7 +48,10 @@ pub fn parse_statusline(input: &[u8], now: i64) -> Result<Option<Sample>, String
         provider: "claude".into(),
         source: "claude-code-statusline".into(),
         observed_at: now,
-        client_version: root.get("version").and_then(Value::as_str).and_then(sanitize_version),
+        client_version: root
+            .get("version")
+            .and_then(Value::as_str)
+            .and_then(sanitize_version),
         windows,
         plan: None,
         usage_allowed: None,
@@ -71,7 +76,8 @@ fn parse_window(v: &Value) -> Option<(f64, Option<i64>)> {
 fn sanitize_version(v: &str) -> Option<String> {
     let ok = !v.is_empty()
         && v.len() <= 32
-        && v.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+'));
+        && v.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+'));
     ok.then(|| v.to_string())
 }
 
@@ -82,12 +88,18 @@ mod tests {
     const NOW: i64 = 1_738_420_000;
 
     fn fixture(name: &str) -> Vec<u8> {
-        std::fs::read(format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+        std::fs::read(format!(
+            "{}/tests/fixtures/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap()
     }
 
     #[test]
     fn parses_documented_payload() {
-        let s = parse_statusline(&fixture("claude_full.json"), NOW).unwrap().unwrap();
+        let s = parse_statusline(&fixture("claude_full.json"), NOW)
+            .unwrap()
+            .unwrap();
         assert_eq!(s.provider, "claude");
         assert_eq!(s.client_version.as_deref(), Some("2.1.90"));
         assert_eq!(s.windows.len(), 2);
@@ -99,23 +111,40 @@ mod tests {
 
     #[test]
     fn stores_nothing_sensitive() {
-        let s = parse_statusline(&fixture("claude_full.json"), NOW).unwrap().unwrap();
+        let s = parse_statusline(&fixture("claude_full.json"), NOW)
+            .unwrap()
+            .unwrap();
         let stored = serde_json::to_string(&s).unwrap();
-        for leak in ["cwd", "transcript", "session", "/path", "anthropics", "abc123"] {
-            assert!(!stored.contains(leak), "stored record contains {leak}: {stored}");
+        for leak in [
+            "cwd",
+            "transcript",
+            "session",
+            "/path",
+            "anthropics",
+            "abc123",
+        ] {
+            assert!(
+                !stored.contains(leak),
+                "stored record contains {leak}: {stored}"
+            );
         }
     }
 
     #[test]
     fn missing_weekly_window_is_valid() {
-        let s = parse_statusline(&fixture("claude_five_hour_only.json"), NOW).unwrap().unwrap();
+        let s = parse_statusline(&fixture("claude_five_hour_only.json"), NOW)
+            .unwrap()
+            .unwrap();
         assert_eq!(s.windows.len(), 1);
         assert_eq!(s.windows[0].id, "five_hour");
     }
 
     #[test]
     fn no_rate_limits_yields_none() {
-        assert_eq!(parse_statusline(&fixture("claude_no_limits.json"), NOW).unwrap(), None);
+        assert_eq!(
+            parse_statusline(&fixture("claude_no_limits.json"), NOW).unwrap(),
+            None
+        );
     }
 
     #[test]
@@ -142,7 +171,8 @@ mod tests {
 
     #[test]
     fn hostile_version_is_dropped() {
-        let input = br#"{"version":"1.0; rm -rf /","rate_limits":{"five_hour":{"used_percentage":1}}}"#;
+        let input =
+            br#"{"version":"1.0; rm -rf /","rate_limits":{"five_hour":{"used_percentage":1}}}"#;
         let s = parse_statusline(input, NOW).unwrap().unwrap();
         assert_eq!(s.client_version, None);
     }

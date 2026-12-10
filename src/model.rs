@@ -90,9 +90,15 @@ fn duration_labels(secs: u64) -> Option<(String, String)> {
 
 /// (long, short) labels such as ("5-hour", "5h"), prefixed with the pool when present.
 pub fn window_labels(w: &Window) -> (String, String) {
-    let (long, short) = w.duration_secs.and_then(duration_labels).unwrap_or_else(|| {
-        (window_label(&w.id).to_string(), window_short_label(&w.id).to_string())
-    });
+    let (long, short) = w
+        .duration_secs
+        .and_then(duration_labels)
+        .unwrap_or_else(|| {
+            (
+                window_label(&w.id).to_string(),
+                window_short_label(&w.id).to_string(),
+            )
+        });
     match &w.pool {
         Some(p) => (format!("{p} {long}"), format!("{p} {short}")),
         None => (long, short),
@@ -135,7 +141,13 @@ mod tests {
 
     #[test]
     fn labels_from_duration() {
-        let mut w = Window { id: "x".into(), duration_secs: Some(300 * 60), used_percent: 0.0, resets_at: None, pool: None };
+        let mut w = Window {
+            id: "x".into(),
+            duration_secs: Some(300 * 60),
+            used_percent: 0.0,
+            resets_at: None,
+            pool: None,
+        };
         assert_eq!(window_labels(&w), ("5-hour".into(), "5h".into()));
         w.duration_secs = Some(10_080 * 60);
         assert_eq!(window_labels(&w), ("7-day".into(), "7d".into()));
@@ -143,7 +155,13 @@ mod tests {
         assert_eq!(window_labels(&w), ("90-min".into(), "90m".into()));
         w.pool = Some("gpt-5-pro".into());
         assert_eq!(window_labels(&w).1, "gpt-5-pro 90m");
-        let c = Window { id: "seven_day".into(), duration_secs: None, used_percent: 0.0, resets_at: None, pool: None };
+        let c = Window {
+            id: "seven_day".into(),
+            duration_secs: None,
+            used_percent: 0.0,
+            resets_at: None,
+            pool: None,
+        };
         assert_eq!(window_labels(&c), ("7-day".into(), "7d".into()));
     }
 
