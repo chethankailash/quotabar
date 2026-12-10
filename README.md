@@ -43,7 +43,7 @@ Codex (plus)  ·  fresh, observed 0s ago via codex-app-server
 |---|---|
 | Claude | [Claude Code](https://code.claude.com) on a Pro or Max subscription (limits are not reported when you use an API key) |
 | Codex | The [Codex CLI](https://github.com/openai/codex), signed in with ChatGPT (`codex login`) |
-| Build | [Rust](https://rustup.rs) 1.85 or newer |
+| Build | [Rust](https://rustup.rs) 1.87 or newer |
 | Linux UI | GNOME Shell 50 |
 | macOS UI | macOS 13 or newer and Xcode Command Line Tools (`xcode-select --install`) |
 
