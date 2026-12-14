@@ -205,7 +205,7 @@ public static class Derive
     /// <summary>Tray tooltip: one short line per provider (NotifyIcon allows 127 characters).</summary>
     public static string TrayTooltip(IReadOnlyList<DerivedProvider> providers, string? error)
     {
-        if (providers.Count == 0) return error is null ? "QuotaBar" : "QuotaBar: " + error;
+        if (providers.Count == 0) return Fit(error is null ? "QuotaBar" : "QuotaBar: " + error);
         var lines = providers.Select(p =>
         {
             var name = p.Info?.Name ?? p.Provider;
@@ -213,9 +213,10 @@ public static class Derive
             var line = $"{name} {FormatPercent(t.Remaining)} left ({t.ShortLabel})";
             return IsQuiet(p) ? line + " · not current" : line;
         });
-        var text = "QuotaBar\n" + string.Join("\n", lines);
-        return text.Length <= 127 ? text : text[..126] + "…";
+        return Fit("QuotaBar\n" + string.Join("\n", lines));
     }
+
+    private static string Fit(string text) => text.Length <= 127 ? text : text[..126] + "…";
 
     /// <summary>The provider shown in the tray icon: the one with the least allowance left.</summary>
     public static DerivedProvider? TrayProvider(IReadOnlyList<DerivedProvider> providers)
