@@ -2,3 +2,5 @@
 /macos/QuotaBarMenu/.build
 /macos/QuotaBarMenu/.swiftpm
 /QuotaBar_SRS.pdf
+/windows/*/bin
+/windows/*/obj

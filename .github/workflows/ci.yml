@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15-intel]
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -40,6 +40,7 @@ jobs:
       - name: Release build
         run: cargo build --release --locked
       - name: Smoke test CLI
+        shell: bash
         run: |
           ./target/release/quotabar --help
           ./target/release/quotabar status --help
@@ -73,6 +74,38 @@ jobs:
         run: |
           scripts/install-macos.sh --uninstall
           test ! -e "$HOME/Applications/QuotaBar.app"
+
+  windows-app:
+    name: Windows tray app
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Test core library
+        run: dotnet test windows/QuotaBar.Core.Tests --nologo
+      - name: Build and install
+        run: scripts/install-windows.ps1 -NoLaunch -NoPath
+      - name: Check the install
+        run: |
+          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\QuotaBar\QuotaBarTray.exe")) { exit 1 }
+          # Exit codes 0-2 all mean a report was printed.
+          & "$env:USERPROFILE\.local\bin\quotabar.exe" status --json
+          if ($LASTEXITCODE -gt 2) { exit 1 }
+          exit 0
+      - name: Launch smoke test
+        run: |
+          Start-Process "$env:LOCALAPPDATA\Programs\QuotaBar\QuotaBarTray.exe"
+          Start-Sleep -Seconds 8
+          Get-Process -Name QuotaBarTray
+          Stop-Process -Name QuotaBarTray
+      - name: Uninstall
+        run: |
+          scripts/install-windows.ps1 -Uninstall
+          if (Test-Path "$env:LOCALAPPDATA\Programs\QuotaBar") { exit 1 }
 
   extension:
     name: GNOME extension and scripts

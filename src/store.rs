@@ -1,14 +1,17 @@
 //! Local state: one current sample per provider plus an opt-out history log for the PoC.
 //!
-//! Layout under `$XDG_STATE_HOME/quotabar` (or `$QUOTABAR_STATE_DIR`):
+//! Layout under `$XDG_STATE_HOME/quotabar` (or `$QUOTABAR_STATE_DIR`; on Windows
+//! `%LOCALAPPDATA%\quotabar` unless one of those is set):
 //!   claude.json      latest accepted sample, replaced atomically
 //!   history.jsonl    one line per accepted sample (numbers only), rotated at 5 MiB
-//! Directory is 0700, files 0600 (PR-01, SE-02).
+//! On Unix the directory is 0700 and files 0600 (PR-01, SE-02). On Windows they inherit the
+//! user profile's ACL, which already limits access to the user, SYSTEM and administrators.
 
 use crate::model::Sample;
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
+#[cfg(unix)]
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
@@ -20,13 +23,48 @@ pub fn state_dir() -> io::Result<PathBuf> {
     }
     let base = match std::env::var_os("XDG_STATE_HOME") {
         Some(d) if !d.is_empty() => PathBuf::from(d),
-        _ => {
-            let home =
-                std::env::var_os("HOME").ok_or_else(|| io::Error::other("HOME is not set"))?;
-            PathBuf::from(home).join(".local/state")
-        }
+        _ => default_state_base()?,
     };
     Ok(base.join("quotabar"))
+}
+
+#[cfg(windows)]
+fn default_state_base() -> io::Result<PathBuf> {
+    match std::env::var_os("LOCALAPPDATA") {
+        Some(d) if !d.is_empty() => Ok(PathBuf::from(d)),
+        _ => Ok(crate::home_dir()?.join("AppData").join("Local")),
+    }
+}
+
+#[cfg(not(windows))]
+fn default_state_base() -> io::Result<PathBuf> {
+    Ok(crate::home_dir()?.join(".local/state"))
+}
+
+/// Open options for a new private file: 0600 and never through a symlink on Unix.
+pub(crate) fn private_file_options() -> OpenOptions {
+    #[cfg_attr(not(unix), allow(unused_mut))]
+    let mut o = OpenOptions::new();
+    #[cfg(unix)]
+    o.mode(0o600).custom_flags(libc::O_NOFOLLOW);
+    o
+}
+
+/// `fs::rename`, retried briefly on Windows, where replacing a file fails while another
+/// process (an editor, an antivirus scan, the GUI) has it open without delete sharing.
+pub(crate) fn rename_replacing(from: &Path, to: &Path) -> io::Result<()> {
+    let mut tries = 0;
+    loop {
+        match fs::rename(from, to) {
+            Err(e)
+                if cfg!(windows) && e.kind() == io::ErrorKind::PermissionDenied && tries < 10 =>
+            {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            }
+            other => return other,
+        }
+    }
 }
 
 /// Create the state directory if needed and refuse to use it unless it is a real
@@ -35,7 +73,11 @@ pub fn ensure_private_dir(dir: &Path) -> io::Result<()> {
     if let Some(parent) = dir.parent() {
         fs::create_dir_all(parent)?;
     }
-    match fs::DirBuilder::new().mode(0o700).create(dir) {
+    #[cfg_attr(not(unix), allow(unused_mut))]
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    builder.mode(0o700);
+    match builder.create(dir) {
         Ok(()) => {}
         Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
         Err(e) => return Err(e),
@@ -47,14 +89,17 @@ pub fn ensure_private_dir(dir: &Path) -> io::Result<()> {
             dir.display()
         )));
     }
-    if meta.uid() != unsafe { libc::getuid() } {
-        return Err(io::Error::other(format!(
-            "{} is not owned by the current user",
-            dir.display()
-        )));
-    }
-    if meta.permissions().mode() & 0o777 != 0o700 {
-        fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
+    #[cfg(unix)]
+    {
+        if meta.uid() != unsafe { libc::getuid() } {
+            return Err(io::Error::other(format!(
+                "{} is not owned by the current user",
+                dir.display()
+            )));
+        }
+        if meta.permissions().mode() & 0o777 != 0o700 {
+            fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
+        }
     }
     Ok(())
 }
@@ -109,15 +154,14 @@ fn write_atomic(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
     let target = dir.join(name);
     let tmp = dir.join(format!(".{name}.{}.tmp", std::process::id()));
     let result = (|| {
-        let mut f = OpenOptions::new()
+        let mut f = private_file_options()
             .write(true)
             .create_new(true)
-            .mode(0o600)
-            .custom_flags(libc::O_NOFOLLOW)
             .open(&tmp)?;
         f.write_all(bytes)?;
         f.sync_all()?;
-        fs::rename(&tmp, &target)
+        drop(f); // Windows cannot rename a file that is still open
+        rename_replacing(&tmp, &target)
     })();
     if result.is_err() {
         let _ = fs::remove_file(&tmp);
@@ -153,13 +197,14 @@ fn append_history(dir: &Path, sample: &Sample) -> io::Result<()> {
         .map(|m| m.len() > HISTORY_MAX_BYTES)
         .unwrap_or(false)
     {
-        fs::rename(&path, dir.join("history.jsonl.1"))?;
+        rename_replacing(&path, &dir.join("history.jsonl.1"))?;
     }
-    let mut f: File = OpenOptions::new()
+    if fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink()) {
+        return Err(io::Error::other(format!("{} is a symlink", path.display())));
+    }
+    let mut f: File = private_file_options()
         .append(true)
         .create(true)
-        .mode(0o600)
-        .custom_flags(libc::O_NOFOLLOW)
         .open(&path)?;
     let mut line = serde_json::to_vec(sample).map_err(io::Error::other)?;
     line.push(b'\n');
@@ -204,12 +249,15 @@ mod tests {
             load_sample(&dir, "claude").unwrap().unwrap(),
             sample(100, 10.0)
         );
-        assert_eq!(
-            fs::metadata(&dir).unwrap().permissions().mode() & 0o777,
-            0o700
-        );
-        let f = fs::metadata(dir.join("claude.json")).unwrap();
-        assert_eq!(f.permissions().mode() & 0o777, 0o600);
+        #[cfg(unix)]
+        {
+            assert_eq!(
+                fs::metadata(&dir).unwrap().permissions().mode() & 0o777,
+                0o700
+            );
+            let f = fs::metadata(dir.join("claude.json")).unwrap();
+            assert_eq!(f.permissions().mode() & 0o777, 0o600);
+        }
         fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -247,6 +295,19 @@ mod tests {
         assert!(load_sample(&dir, "claude").unwrap().is_none());
     }
 
+    #[test]
+    fn replaces_existing_sample() {
+        let dir = temp_dir("replace");
+        store_sample(&dir, &sample(100, 10.0)).unwrap();
+        store_sample(&dir, &sample(200, 20.0)).unwrap();
+        assert_eq!(
+            load_sample(&dir, "claude").unwrap().unwrap(),
+            sample(200, 20.0)
+        );
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(unix)]
     #[test]
     fn refuses_symlinked_state_dir() {
         let dir = temp_dir("symlink");
