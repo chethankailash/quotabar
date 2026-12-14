@@ -14,7 +14,10 @@
 use crate::model::{RECORD_VERSION, Sample, Window};
 use serde_json::{Map, Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
+#[cfg(unix)]
 use std::os::unix::process::CommandExt;
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
@@ -51,7 +54,28 @@ const ENV_ALLOWLIST: &[&str] = &[
     "no_proxy",
     "SSL_CERT_FILE",
     "SSL_CERT_DIR",
+    // Windows: profile folders, and what cmd.exe (for npm's codex.cmd) and Node need.
+    // Names are case-insensitive there; elsewhere these are simply unset.
+    "USERPROFILE",
+    "USERNAME",
+    "HOMEDRIVE",
+    "HOMEPATH",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "PROGRAMDATA",
+    "PROGRAMFILES",
+    "SYSTEMROOT",
+    "SYSTEMDRIVE",
+    "WINDIR",
+    "COMSPEC",
+    "PATHEXT",
+    "TEMP",
+    "TMP",
 ];
+
+/// Windows `CREATE_NO_WINDOW`: no console window flashes up when a GUI app runs us.
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[derive(Debug, PartialEq)]
 pub enum FetchError {
@@ -105,17 +129,47 @@ impl Drop for ChildGuard {
             }
             std::thread::sleep(Duration::from_millis(20));
         }
-        let pgid = self.0.id() as i32;
-        // The child leads its own process group (see `process_group(0)` below).
-        unsafe {
-            libc::kill(-pgid, libc::SIGTERM);
-        }
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-        unsafe {
-            libc::kill(-pgid, libc::SIGKILL);
-        }
+        kill_tree(&mut self.0);
     }
+}
+
+#[cfg(unix)]
+fn kill_tree(child: &mut Child) {
+    let pgid = child.id() as i32;
+    // The child leads its own process group (see `process_group(0)` below).
+    unsafe {
+        libc::kill(-pgid, libc::SIGTERM);
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    unsafe {
+        libc::kill(-pgid, libc::SIGKILL);
+    }
+}
+
+/// npm installs `codex.cmd`, so the tree is cmd.exe -> node -> codex.exe; killing the
+/// direct child alone would leave the others running.
+#[cfg(windows)]
+fn kill_tree(child: &mut Child) {
+    if let Ok(None) = child.try_wait() {
+        let system = std::env::var_os("SYSTEMROOT").unwrap_or_else(|| r"C:\Windows".into());
+        let taskkill = Path::new(&system).join("System32").join("taskkill.exe");
+        let _ = Command::new(taskkill)
+            .args(["/T", "/F", "/PID", &child.id().to_string()])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW)
+            .status();
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+#[cfg(not(any(unix, windows)))]
+fn kill_tree(child: &mut Child) {
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 fn send(stdin: &mut impl Write, msg: &Value) -> Result<(), FetchError> {
@@ -138,8 +192,11 @@ pub fn fetch(codex: &Path, now: impl Fn() -> i64) -> Result<Sample, FetchError> 
         )
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null()) // never read or persisted (SE-01)
-        .process_group(0);
+        .stderr(Stdio::null()); // never read or persisted (SE-01)
+    #[cfg(unix)]
+    cmd.process_group(0);
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
     let child = cmd
         .spawn()
         .map_err(|e| FetchError::Failed(format!("cannot start codex app-server ({})", e.kind())))?;

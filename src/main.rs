@@ -82,21 +82,51 @@ fn now() -> i64 {
     chrono::Utc::now().timestamp()
 }
 
+/// The user's home directory: `HOME`, or `USERPROFILE` on Windows.
+pub(crate) fn home_dir() -> std::io::Result<std::path::PathBuf> {
+    let var = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    match std::env::var_os(var) {
+        Some(h) if !h.is_empty() => Ok(std::path::PathBuf::from(h)),
+        _ => Err(std::io::Error::other(format!("{var} is not set"))),
+    }
+}
+
+#[cfg(unix)]
+fn is_executable(p: &Path) -> bool {
+    std::fs::metadata(p)
+        .map(|m| {
+            m.is_file() && std::os::unix::fs::PermissionsExt::mode(&m.permissions()) & 0o111 != 0
+        })
+        .unwrap_or(false)
+}
+
+#[cfg(not(unix))]
+fn is_executable(p: &Path) -> bool {
+    std::fs::metadata(p).map(|m| m.is_file()).unwrap_or(false)
+}
+
+/// File names `binary` may have on disk: itself on Unix; on Windows each `PATHEXT`
+/// extension (`codex.cmd` from npm, `claude.exe`, ...).
+fn executable_names(binary: &str) -> Vec<String> {
+    if !cfg!(windows) {
+        return vec![binary.to_string()];
+    }
+    let pathext = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into());
+    pathext
+        .split(';')
+        .filter(|e| !e.is_empty())
+        .map(|e| format!("{binary}{}", e.to_ascii_lowercase()))
+        .collect()
+}
+
 /// Absolute path of an executable on PATH.
 pub(crate) fn find_on_path(binary: &str) -> Option<std::path::PathBuf> {
     let paths = std::env::var_os("PATH")?;
+    let names = executable_names(binary);
     std::env::split_paths(&paths)
-        .map(|dir| dir.join(binary))
-        .find(|p| {
-            p.is_absolute()
-                && std::fs::metadata(p)
-                    .map(|m| {
-                        m.is_file()
-                            && std::os::unix::fs::PermissionsExt::mode(&m.permissions()) & 0o111
-                                != 0
-                    })
-                    .unwrap_or(false)
-        })
+        .filter(|dir| dir.is_absolute())
+        .flat_map(|dir| names.iter().map(move |n| dir.join(n)))
+        .find(|p| is_executable(p))
 }
 
 fn on_path(binary: &str) -> bool {

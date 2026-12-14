@@ -5,6 +5,7 @@ each limit resets, from your menu bar, your desktop or the terminal.
 
 - **Linux (GNOME):** panel indicator, popup and an optional desktop widget
 - **macOS:** menu bar app and an optional desktop widget
+- **Windows:** tray icon, popup and an optional desktop widget
 - **Anywhere:** a small CLI with human, one-line and JSON output for scripts and status bars
 
 <p align="center">
@@ -34,8 +35,9 @@ Codex (plus)  ·  fresh, observed 0s ago via codex-app-server
 - **Keeps only numbers.** From Claude Code it keeps the used percentage and reset time of each
   limit, plus the Claude Code version. Paths, session ids, prompts and everything else are
   dropped. From Codex it drops the account id and credit balance.
-- **Private state.** Files live in `~/.local/state/quotabar` (folder `0700`, files `0600`), and
-  `quotabar purge --yes` deletes them all.
+- **Private state.** Files live in `~/.local/state/quotabar` (folder `0700`, files `0600`), or
+  `%LOCALAPPDATA%\quotabar` on Windows (private to your account), and `quotabar purge --yes`
+  deletes them all.
 
 ## Requirements
 
@@ -46,6 +48,7 @@ Codex (plus)  ·  fresh, observed 0s ago via codex-app-server
 | Build | [Rust](https://rustup.rs) 1.87 or newer |
 | Linux UI | GNOME Shell 50 |
 | macOS UI | macOS 13 or newer and Xcode Command Line Tools (`xcode-select --install`) |
+| Windows UI | Windows 10 or 11 and the [.NET 10 SDK](https://dot.net) |
 
 You only need the tools you use. With only Claude Code or only Codex installed, QuotaBar shows
 just that one.
@@ -77,13 +80,34 @@ This builds the CLI, links it to `~/.local/bin/quotabar`, installs `~/Applicatio
 and opens it. Turn on **Open at login** in its menu if you want it to start automatically. The app
 is signed only for your own machine (not notarized), which is fine for apps you build yourself.
 
-### CLI only (any Linux or macOS)
+### Windows
+
+In PowerShell:
+
+```powershell
+scripts\install-windows.ps1                      # CLI + tray app
+scripts\install-windows.ps1 -WithDesktopWidget   # same, with the desktop widget turned on
+```
+
+This builds the CLI and copies it to `%USERPROFILE%\.local\bin\quotabar.exe` (and adds that
+folder to your user `PATH`; pass `-NoPath` to skip). It also installs the tray app to
+`%LOCALAPPDATA%\Programs\QuotaBar`, adds a Start menu shortcut and starts it. Turn on
+**Start with Windows** in its menu if you want it to start automatically. If PowerShell refuses
+to run the script, run `Set-ExecutionPolicy -Scope Process Bypass` in that window first.
+
+Windows hides new tray icons at first: drag QuotaBar out of the **^** overflow onto the taskbar,
+or turn it on in **Settings > Personalization > Taskbar > Other system tray icons**.
+
+### CLI only (any Linux, macOS or Windows)
 
 ```bash
 cargo install --path .     # installs quotabar into ~/.cargo/bin
 ```
 
 Make sure `~/.local/bin` (or `~/.cargo/bin`) is on your `PATH`.
+
+On Windows, Codex installed with npm (`codex.cmd`) and Claude Code's native `claude.exe` are both
+found on `PATH`.
 
 ## Connect your tools
 
@@ -109,10 +133,14 @@ The panel (GNOME) or menu bar (macOS) shows each tool's logo and the percentage 
 tightest limit. It turns amber below 20% and red below 10%. Click it for a card per tool with
 bars, reset times, live countdowns, plan, status and a link to the tool's usage page.
 
+On Windows the tray icon is a ring showing the lowest percentage left across your tools, in the
+same colors. Hover it for every tool's numbers, left-click for the cards, right-click for a menu.
+
 ### Desktop widget
 
 Turn it on with **Show on desktop** in the menu. It sits above the wallpaper and below your
-windows.
+windows. (On Windows, **Show desktop** (Win+D) hides it along with your windows. Click any window or
+the taskbar to bring it back.)
 
 - **Compact** layout: a ring per tool with the tightest limit and its countdown.
 - **Detailed** layout: a ring per limit with reset times.
@@ -155,6 +183,7 @@ quotabar setup claude --undo               # remove the Claude Code status line
 quotabar purge --yes                       # delete stored readings
 scripts/install-extension.sh --uninstall   # Linux
 scripts/install-macos.sh --uninstall       # macOS
+scripts\install-windows.ps1 -Uninstall     # Windows (PowerShell)
 ```
 
 ## Troubleshooting
@@ -165,7 +194,12 @@ scripts/install-macos.sh --uninstall       # macOS
   `codex` on your `PATH` plus `~/.local/bin`, `~/.cargo/bin`, `/opt/homebrew/bin` and
   `/usr/local/bin`. Link it into one of those.
 - **"QuotaBar CLI not found" in the menu.** Put `quotabar` in `~/.local/bin` (the install scripts
-  do this).
+  do this). On Windows that is `%USERPROFILE%\.local\bin\quotabar.exe`, or set `QUOTABAR_CLI` to
+  its full path.
+- **Claude stays "Waiting" on Windows.** Check that the `statusLine` command in
+  `%USERPROFILE%\.claude\settings.json` runs in a terminal: QuotaBar writes it with forward slashes
+  (`C:/Users/you/.local/bin/quotabar.exe hook claude`) so that it works whichever shell Claude Code
+  uses.
 - **The GNOME extension does not appear.** Log out and back in, then check
   `gnome-extensions info quotabar@quotabar.local`.
 
@@ -184,7 +218,7 @@ stores the rate-limit part. For Codex, `quotabar status` briefly starts `codex a
 for `account/rateLimits/read`, and stops it again. A good reading is reused for 30 seconds. After
 a failure it waits 2 minutes (15 minutes after a rejected login) before asking again.
 
-The GNOME extension and the macOS app never contact anything themselves. They run
+The GNOME extension and the macOS and Windows apps never contact anything themselves. They run
 `quotabar status --json`, watch the state folder for new Claude readings, and re-read Codex every
 2 minutes and when you open the menu.
 
@@ -192,6 +226,7 @@ The GNOME extension and the macOS app never contact anything themselves. They ru
 src/                 Rust CLI (status, hook, setup, purge)
 gnome-extension/     GNOME Shell extension (panel, popup, desktop widget)
 macos/QuotaBarMenu/  Swift package: macOS menu bar app and desktop widget
+windows/             .NET: Windows tray app and desktop widget (WPF), with QuotaBar.Core and its tests
 scripts/             install, uninstall and screenshot helpers
 ```
 
@@ -201,6 +236,7 @@ scripts/             install, uninstall and screenshot helpers
 cargo test                                          # CLI
 cargo clippy --all-targets -- -D warnings
 swift test --package-path macos/QuotaBarMenu        # macOS app logic (on a Mac)
+dotnet test windows/QuotaBar.Core.Tests             # Windows app logic (any OS)
 scripts/preview-extension.sh /tmp/qb-shots          # GNOME screenshots in a private headless shell
 ```
 

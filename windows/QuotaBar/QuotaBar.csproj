@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tray app and desktop widget for Windows 10/11. Runs the quotabar CLI for its JSON status. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- Only for NotifyIcon (the tray icon) and its menu. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- WPF0001: the Fluent theme (ThemeMode) is still marked experimental.
+         WFO0003: advice for WinForms apps; this is a WPF app (WinForms only for the tray icon),
+         and WPF takes per-monitor DPI awareness from app.manifest. -->
+    <NoWarn>$(NoWarn);WPF0001;WFO0003</NoWarn>
+    <!-- Not "QuotaBar": Windows file names ignore case, so it would be found as the CLI. -->
+    <AssemblyName>QuotaBarTray</AssemblyName>
+    <RootNamespace>QuotaBar</RootNamespace>
+    <StartupObject>QuotaBar.Program</StartupObject>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>quotabar.ico</ApplicationIcon>
+    <Version>0.1.0</Version>
+    <Product>QuotaBar</Product>
+    <!-- Lets the project be restored and built on Linux and macOS too (CI, editors). -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WPF and WinForms both define Application, Color, Brush...: use WinForms by alias. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="..\..\macos\QuotaBarMenu\Resources\claude.png" Link="Assets\claude.png" />
+    <Resource Include="..\..\macos\QuotaBarMenu\Resources\codex.png" Link="Assets\codex.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\QuotaBar.Core\QuotaBar.Core.csproj" />
+  </ItemGroup>
+
+</Project>

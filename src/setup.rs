@@ -5,9 +5,8 @@
 //! statusLine that QuotaBar does not own is already configured.
 
 use serde_json::{Map, Value};
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io::{self, Write};
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -17,10 +16,10 @@ pub fn claude_settings_path() -> io::Result<PathBuf> {
     if let Some(dir) = std::env::var_os("CLAUDE_CONFIG_DIR") {
         return Ok(PathBuf::from(dir).join("settings.json"));
     }
-    let home = std::env::var_os("HOME").ok_or_else(|| io::Error::other("HOME is not set"))?;
-    Ok(PathBuf::from(home).join(".claude/settings.json"))
+    Ok(crate::home_dir()?.join(".claude").join("settings.json"))
 }
 
+#[cfg_attr(windows, allow(dead_code))]
 fn shell_quote(s: &str) -> String {
     if s.chars()
         .all(|c| c.is_ascii_alphanumeric() || "/._-+".contains(c))
@@ -38,7 +37,33 @@ pub fn hook_command() -> io::Result<String> {
     let exe = exe
         .to_str()
         .ok_or_else(|| io::Error::other("binary path is not UTF-8"))?;
-    Ok(format!("{} hook claude", shell_quote(exe)))
+    Ok(format!("{} hook claude", command_path(exe)))
+}
+
+#[cfg(not(windows))]
+fn command_path(exe: &str) -> String {
+    shell_quote(exe)
+}
+
+/// On Windows the command may run under Git Bash or cmd. Forward slashes work in both
+/// (a backslash is an escape in Bash), and double quotes, needed only for spaces and the
+/// like, mean the same in both. `"` cannot occur in a Windows path.
+#[cfg(windows)]
+fn command_path(exe: &str) -> String {
+    windows_command_path(exe)
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn windows_command_path(exe: &str) -> String {
+    let exe = exe.strip_prefix(r"\\?\").unwrap_or(exe).replace('\\', "/");
+    if exe
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || "/._-+:".contains(c))
+    {
+        exe
+    } else {
+        format!("\"{exe}\"")
+    }
 }
 
 fn is_owned(status_line: &Value) -> bool {
@@ -87,11 +112,9 @@ fn load(path: &Path) -> io::Result<Loaded> {
 }
 
 fn write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut f = OpenOptions::new()
+    let mut f = crate::store::private_file_options()
         .write(true)
         .create_new(true)
-        .mode(0o600)
-        .custom_flags(libc::O_NOFOLLOW)
         .open(path)?;
     f.write_all(bytes)?;
     f.sync_all()
@@ -142,7 +165,8 @@ fn save(
         ".settings.json.quotabar.{}.tmp",
         std::process::id()
     ));
-    let result = write_private(&tmp, &bytes).and_then(|()| fs::rename(&tmp, path));
+    let result =
+        write_private(&tmp, &bytes).and_then(|()| crate::store::rename_replacing(&tmp, path));
     if result.is_err() {
         let _ = fs::remove_file(&tmp);
     }
@@ -228,6 +252,18 @@ pub fn run(apply: bool, undo: bool) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn windows_paths_work_in_bash_and_cmd() {
+        assert_eq!(
+            windows_command_path(r"C:\Users\ana\.cargo\bin\quotabar.exe"),
+            "C:/Users/ana/.cargo/bin/quotabar.exe"
+        );
+        assert_eq!(
+            windows_command_path(r"\\?\C:\Users\Ana Lee\bin\quotabar.exe"),
+            "\"C:/Users/Ana Lee/bin/quotabar.exe\""
+        );
+    }
 
     #[test]
     fn ownership_detection() {
