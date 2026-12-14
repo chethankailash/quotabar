@@ -45,7 +45,7 @@ Codex (plus)  ·  fresh, observed 0s ago via codex-app-server
 |---|---|
 | Claude | [Claude Code](https://code.claude.com) on a Pro or Max subscription (limits are not reported when you use an API key) |
 | Codex | The [Codex CLI](https://github.com/openai/codex), signed in with ChatGPT (`codex login`) |
-| Build | [Rust](https://rustup.rs) 1.87 or newer |
+| Build | [Rust](https://rustup.rs) 1.87 or newer (on Windows also the Microsoft C++ Build Tools) |
 | Linux UI | GNOME Shell 50 |
 | macOS UI | macOS 13 or newer and Xcode Command Line Tools (`xcode-select --install`) |
 | Windows UI | Windows 10 or 11 and the [.NET 10 SDK](https://dot.net) |
@@ -82,7 +82,20 @@ is signed only for your own machine (not notarized), which is fine for apps you 
 
 ### Windows
 
-In PowerShell:
+First install the prerequisites, once. In PowerShell:
+
+```powershell
+# C++ build tools: Rust uses Microsoft's linker (skip if Visual Studio has "Desktop development with C++")
+winget install Microsoft.VisualStudio.2022.BuildTools --override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+winget install Rustlang.Rustup            # Rust (cargo)
+winget install Microsoft.DotNet.SDK.10    # .NET 10 SDK, for the tray app
+```
+
+Without `winget`, use the installers from [rustup.rs](https://rustup.rs) and [dot.net](https://dot.net).
+Then **open a new PowerShell window** so it sees the updated `PATH`, and check that
+`cargo --version` and `dotnet --version` (10.x) both work.
+
+Then, in the `quotabar` folder:
 
 ```powershell
 scripts\install-windows.ps1                      # CLI + tray app
@@ -188,6 +201,11 @@ scripts\install-windows.ps1 -Uninstall     # Windows (PowerShell)
 
 ## Troubleshooting
 
+- **"cargo was not found" or "dotnet was not found" (Windows).** Install the prerequisites listed
+  under [Windows](#windows), then open a new PowerShell window. If `cargo` is still missing, add
+  `%USERPROFILE%\.cargo\bin` to your `PATH` or sign out and back in.
+- **"link.exe not found" while building (Windows).** The Microsoft C++ Build Tools are missing or
+  did not finish installing; run the Build Tools `winget` command again.
 - **Claude shows "Waiting" or "Idle".** Claude Code sends limits only after a response, and only
   on subscription plans. Run `quotabar setup claude --apply`, then send a message.
 - **Codex shows "not installed" in the macOS app but works in a terminal.** The app looks for
