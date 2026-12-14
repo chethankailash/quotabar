@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Tray app and desktop widget for Windows 10/11. Runs `quotabar status --json`. -->
+  <!-- Tray app and desktop widget for Windows 10/11. Runs the quotabar CLI for its JSON status. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
