@@ -129,14 +129,20 @@ pub(crate) fn find_on_path(binary: &str) -> Option<std::path::PathBuf> {
         .find(|p| is_executable(p))
 }
 
-fn on_path(binary: &str) -> bool {
-    find_on_path(binary).is_some()
+/// Whether Claude Code looks installed: `claude` on PATH, or its config folder exists.
+/// The folder covers installs whose binary is not on PATH, such as the Claude desktop app.
+fn claude_detected() -> bool {
+    find_on_path("claude").is_some()
+        || setup::claude_settings_path()
+            .ok()
+            .and_then(|p| p.parent().map(Path::is_dir))
+            .unwrap_or(false)
 }
 
 fn claude_view(dir: &Path, now: i64) -> ProviderView {
     match store::load_sample(dir, "claude") {
         Ok(Some(sample)) => ProviderView::from_sample(&sample, now),
-        Ok(None) if on_path("claude") => ProviderView::empty(
+        Ok(None) if claude_detected() => ProviderView::empty(
             "claude",
             State::Waiting,
             Some(
