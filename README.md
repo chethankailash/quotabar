@@ -43,7 +43,7 @@ Codex (plus)  ·  fresh, observed 0s ago via codex-app-server
 
 | | Needed |
 |---|---|
-| Claude | [Claude Code](https://code.claude.com) on a Pro or Max subscription (limits are not reported when you use an API key) |
+| Claude | [Claude Code](https://code.claude.com) on a Pro or Max subscription (limits are not reported when you use an API key). The CLI or the Claude desktop app's Claude Code both work |
 | Codex | The [Codex CLI](https://github.com/openai/codex), signed in with ChatGPT (`codex login`) |
 | Build | [Rust](https://rustup.rs) 1.87 or newer (on Windows also the Microsoft C++ Build Tools) |
 | Linux UI | GNOME Shell 50 |
@@ -54,6 +54,9 @@ You only need the tools you use. With only Claude Code or only Codex installed, 
 just that one.
 
 ## Install
+
+On Linux and macOS, clone the repository, then follow your platform's section. On Windows,
+follow the [Windows](#windows) steps, which start with the prerequisites.
 
 ```bash
 git clone https://github.com/chethankailash/quotabar.git
@@ -82,22 +85,34 @@ is signed only for your own machine (not notarized), which is fine for apps you 
 
 ### Windows
 
-First install the prerequisites, once. In PowerShell:
+Works on Windows 10 and 11, with no administrator rights needed for QuotaBar itself.
+
+**1. Install the prerequisites** (once). In PowerShell:
 
 ```powershell
+winget install Git.Git                    # to clone the repository (skip if you have git)
 # C++ build tools: Rust uses Microsoft's linker (skip if Visual Studio has "Desktop development with C++")
 winget install Microsoft.VisualStudio.2022.BuildTools --override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
 winget install Rustlang.Rustup            # Rust (cargo)
 winget install Microsoft.DotNet.SDK.10    # .NET 10 SDK, for the tray app
 ```
 
-Without `winget`, use the installers from [rustup.rs](https://rustup.rs) and [dot.net](https://dot.net).
-Then **open a new PowerShell window** so it sees the updated `PATH`, and check that
-`cargo --version` and `dotnet --version` (10.x) both work.
+Without `winget` (it comes with **App Installer** from the Microsoft Store), use the installers
+from [git-scm.com](https://git-scm.com), [rustup.rs](https://rustup.rs) and [dot.net](https://dot.net).
 
-Then, in the `quotabar` folder:
+**2. Open a new PowerShell window** so it sees the updated `PATH`, and check that these work:
 
 ```powershell
+git --version
+cargo --version
+dotnet --version    # 10.x
+```
+
+**3. Clone and install:**
+
+```powershell
+git clone https://github.com/chethankailash/quotabar.git
+cd quotabar
 scripts\install-windows.ps1                      # CLI + tray app
 scripts\install-windows.ps1 -WithDesktopWidget   # same, with the desktop widget turned on
 ```
@@ -110,6 +125,9 @@ to run the script, run `Set-ExecutionPolicy -Scope Process Bypass` in that windo
 
 Windows hides new tray icons at first: drag QuotaBar out of the **^** overflow onto the taskbar,
 or turn it on in **Settings > Personalization > Taskbar > Other system tray icons**.
+
+**4. Open another new PowerShell window** (so `quotabar` is on your `PATH`) and
+[connect your tools](#connect-your-tools).
 
 ### CLI only (any Linux, macOS or Windows)
 
@@ -131,12 +149,33 @@ quotabar setup claude           # shows the change to ~/.claude/settings.json
 quotabar setup claude --apply   # makes it, after backing up the file
 ```
 
-QuotaBar changes only the `statusLine` setting. If you already have your own status line, it
-leaves it alone and prints how to forward the data from your script instead. Send any message in
-Claude Code and the numbers appear.
+The file is `%USERPROFILE%\.claude\settings.json` on Windows, or the folder in `CLAUDE_CONFIG_DIR`
+if you set it. QuotaBar changes only the `statusLine` setting. If you already have your own status
+line, it leaves it alone and prints how to forward the data from your script instead. Running
+`setup claude` again is safe: it says when QuotaBar's status line is already in place.
+
+Then start a **new** Claude Code session and send any message; the numbers appear after its
+response. Until then Claude shows as **Waiting**. That includes the Claude Code built into the
+Claude desktop app, which QuotaBar recognizes by its settings folder even though no `claude`
+command is on your `PATH`.
 
 **Codex** needs no setup. QuotaBar asks the installed `codex` for its rate limits when needed.
 If it says you are signed out, run `codex login`.
+
+**Check it works:** `quotabar status` should list each tool you use. Claude shows **Live** once
+Claude Code has answered a message, and Codex as soon as it is signed in.
+
+## Update
+
+Pull the latest version and run the install script again. It rebuilds and replaces the CLI and
+the app, and keeps your settings and Claude Code connection:
+
+```bash
+git pull
+scripts/install-extension.sh     # Linux
+scripts/install-macos.sh         # macOS
+scripts\install-windows.ps1      # Windows (PowerShell)
+```
 
 ## Use
 
@@ -191,6 +230,9 @@ set -g status-interval 60
 
 ## Uninstall
 
+Run the first two lines before the install script's uninstall, which removes the `quotabar`
+command:
+
 ```bash
 quotabar setup claude --undo               # remove the Claude Code status line
 quotabar purge --yes                       # delete stored readings
@@ -207,7 +249,11 @@ scripts\install-windows.ps1 -Uninstall     # Windows (PowerShell)
 - **"link.exe not found" while building (Windows).** The Microsoft C++ Build Tools are missing or
   did not finish installing; run the Build Tools `winget` command again.
 - **Claude shows "Waiting" or "Idle".** Claude Code sends limits only after a response, and only
-  on subscription plans. Run `quotabar setup claude --apply`, then send a message.
+  on subscription plans. Run `quotabar setup claude --apply`, start a new Claude Code session, then
+  send a message.
+- **Claude shows "not installed".** QuotaBar found neither a `claude` command on your `PATH` nor a
+  Claude Code settings folder (`~/.claude`, or `CLAUDE_CONFIG_DIR`). Start Claude Code once, then run
+  `quotabar setup claude --apply`.
 - **Codex shows "not installed" in the macOS app but works in a terminal.** The app looks for
   `codex` on your `PATH` plus `~/.local/bin`, `~/.cargo/bin`, `/opt/homebrew/bin` and
   `/usr/local/bin`. Link it into one of those.
@@ -218,6 +264,10 @@ scripts\install-windows.ps1 -Uninstall     # Windows (PowerShell)
   `%USERPROFILE%\.claude\settings.json` runs in a terminal: QuotaBar writes it with forward slashes
   (`C:/Users/you/.local/bin/quotabar.exe hook claude`) so that it works whichever shell Claude Code
   uses.
+- **No QuotaBar icon in the Windows taskbar.** Look in the **^** overflow next to the clock, or
+  start **QuotaBar** from the Start menu. Only one copy runs at a time.
+- **PowerShell says running scripts is disabled.** Run `Set-ExecutionPolicy -Scope Process Bypass`
+  in that window, then run the install script again.
 - **The GNOME extension does not appear.** Log out and back in, then check
   `gnome-extensions info quotabar@quotabar.local`.
 
@@ -228,6 +278,8 @@ scripts\install-windows.ps1 -Uninstall     # Windows (PowerShell)
 - Codex numbers cover Codex only. ChatGPT chat usage is not exposed by any official interface.
 - The Codex protocol was checked against codex-cli 0.175.0. A future Codex update may change it.
 - The GNOME extension targets GNOME Shell 50. Other desktops can use `quotabar status --line`.
+- The Windows desktop widget is a window on the desktop, not a Windows 11 Widgets board widget
+  (that board accepts only signed, Store-packaged apps).
 
 ## How it works
 
