@@ -10,7 +10,9 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-const OWNED_MARKER: &str = "quotabar hook claude";
+/// A statusLine is QuotaBar's if its command runs one of these binaries with `hook claude`.
+const BINARY_NAMES: [&str; 2] = ["quotabar", "quotabar.exe"];
+const HOOK_ARGS: &str = " hook claude";
 
 pub fn claude_settings_path() -> io::Result<PathBuf> {
     if let Some(dir) = std::env::var_os("CLAUDE_CONFIG_DIR") {
@@ -70,7 +72,27 @@ fn is_owned(status_line: &Value) -> bool {
     status_line
         .get("command")
         .and_then(Value::as_str)
-        .is_some_and(|c| c.ends_with(OWNED_MARKER) || c.contains(&format!("{OWNED_MARKER} ")))
+        .is_some_and(is_owned_command)
+}
+
+/// True if `command` runs the QuotaBar binary with `hook claude`. The binary may be bare
+/// or a path, quoted or not, and on Windows ends in `.exe` (matched case-insensitively).
+fn is_owned_command(command: &str) -> bool {
+    command.match_indices(HOOK_ARGS).any(|(i, _)| {
+        let after = &command[i + HOOK_ARGS.len()..];
+        let ends_here = after.is_empty() || after.starts_with(char::is_whitespace);
+        ends_here && is_quotabar_binary(&command[..i])
+    })
+}
+
+/// Whether the text before `hook claude` ends with the QuotaBar binary.
+fn is_quotabar_binary(before: &str) -> bool {
+    let path = before.trim_end_matches(['"', '\'']);
+    let name = path
+        .rsplit(|c: char| c == '/' || c == '\\' || c.is_whitespace() || "\"'|;&(".contains(c))
+        .next()
+        .unwrap_or(path);
+    BINARY_NAMES.iter().any(|b| name.eq_ignore_ascii_case(b))
 }
 
 struct Loaded {
@@ -277,6 +299,51 @@ mod tests {
             &serde_json::json!({"command": "~/.claude/statusline.sh"})
         ));
         assert!(!is_owned(&serde_json::json!({"type": "command"})));
+    }
+
+    fn owned(command: &str) -> bool {
+        is_owned(&serde_json::json!({"type": "command", "command": command}))
+    }
+
+    #[test]
+    fn ownership_detection_unix_forms() {
+        assert!(owned("/home/ana/.local/bin/quotabar hook claude"));
+        assert!(owned("quotabar hook claude"));
+        assert!(owned("'/home/a b/quotabar' hook claude"));
+        assert!(owned(&format!(
+            "{} hook claude",
+            shell_quote("/home/it's/quotabar")
+        )));
+        assert!(owned("cat | /usr/bin/quotabar hook claude --quiet"));
+    }
+
+    #[test]
+    fn ownership_detection_windows_forms() {
+        assert!(owned("C:/Users/ana/.local/bin/quotabar.exe hook claude"));
+        assert!(owned("C:/Users/ana/.local/bin/QuotaBar.EXE hook claude"));
+        assert!(owned(r"C:\Users\ana\.cargo\bin\quotabar.exe hook claude"));
+        assert!(owned("\"C:/Users/Ana Lee/bin/quotabar.exe\" hook claude"));
+        assert!(owned("quotabar.exe hook claude --quiet"));
+        // Exactly what setup writes on Windows.
+        for exe in [
+            r"C:\Users\ana\.local\bin\quotabar.exe",
+            r"\\?\C:\Users\Ana Lee\bin\quotabar.exe",
+        ] {
+            assert!(owned(&format!("{} hook claude", windows_command_path(exe))));
+        }
+    }
+
+    #[test]
+    fn ownership_rejects_other_commands() {
+        assert!(!owned("~/.claude/statusline.sh"));
+        assert!(!owned("C:/tools/statusline.exe"));
+        assert!(!owned("/usr/bin/notquotabar hook claude"));
+        assert!(!owned("C:/bin/quotabar.exe.bak hook claude"));
+        assert!(!owned("C:/bin/quotabar-old.exe hook claude"));
+        assert!(!owned("/usr/bin/quotabar hook claudex"));
+        assert!(!owned("/usr/bin/quotabar hook codex"));
+        assert!(!owned("/usr/bin/quotabar status"));
+        assert!(!owned(""));
     }
 
     #[test]
